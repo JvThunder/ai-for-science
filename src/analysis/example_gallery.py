@@ -178,7 +178,7 @@ def main():
     import matplotlib.pyplot as plt
     import pandas as pd
     from rdkit import Chem
-    from src.evaluation import validity
+    from src.evaluation import posebusters_eval, validity
     from src.evaluation.global_eval import aromatic_rings
     from src.evaluation.molio import heavy_rmsd, iter_split_molecules, to_rdkit
     from src.evaluation.molio import stereo_labels
@@ -238,24 +238,29 @@ def main():
                 pos = pos @ R.T + t
             X = (pos - c0) @ V.T
             v = validity.check(el, b, pos, rings)
+            # headline validity = PoseBusters geometry checks (standard; chemistry checks fail equally for DFT)
+            pbr = posebusters_eval.check(ref, pos)
+            ok = bool(pbr["pb_geometry_valid"]) if pbr["pb_geometry_valid"] == pbr["pb_geometry_valid"] else bool(v["valid_all"])
             rmsd = heavy_rmsd(ref, pos)[0] if name != "DFT (ground truth)" else 0.0
-            bad = failures(v)
+            bad = [f"PoseBusters: {t_.replace('_', ' ')}" for t_ in posebusters_eval.GEOMETRY
+                   if pbr.get(posebusters_eval._key(t_)) is False]
             title = f"{name} ({pl})" if name == G and pl != "full" else name
             if name == "DFT (ground truth)":
                 title = f"CID {cid}, {nh} heavy atoms\n{title}"
             else:
                 title = f"\n{title}"
             note = ("" if name == "DFT (ground truth)" else
-                    f"RMSD {rmsd:.2f} Å · {'valid' if v['valid_all'] else 'invalid: ' + ', '.join(bad)}")
-            draw(ax, el, b, X, title, note=note, note_color="black" if v["valid_all"] else "#C00000")
+                    f"RMSD {rmsd:.2f} Å · {'valid' if ok else 'invalid: ' + ', '.join(bad)}")
+            draw(ax, el, b, X, title, note=note, note_color="black" if ok else "#C00000")
             structs.append(dict(group=f"val_{cid}", kind="val", title=f"CID {cid}",
                                 subtitle=f"{nh} heavy atoms · {len(b)} bonds", method=name,
-                                reference=(name == "DFT (ground truth)"), valid=bool(v["valid_all"]),
+                                reference=(name == "DFT (ground truth)"), valid=ok,
                                 failures=bad, rmsd=(None if name == "DFT (ground truth)" else float(rmsd)),
                                 seconds=(None if name == "DFT (ground truth)" else float(dt)),
                                 molblock=molblock(el, b, pos, f"{cid} {name}")))
             rows.append(dict(panel="val", cid=cid, heavy_atoms=nh, method=name, pipeline=pl, rmsd_heavy=rmsd,
-                             valid=bool(v["valid_all"]), failed=";".join(bad), seconds=dt))
+                             valid=ok, posebusters_valid=pbr["pb_valid"], in_house_valid=bool(v["valid_all"]),
+                             failed=";".join(bad), seconds=dt))
     fig.suptitle("Validation molecules (fold-1 val; sizes at the " + "/".join(f"{q*100:g}" for q in a.quantiles) +
                  "th percentile of the first "
                  f"{a.pool}), superimposed on DFT", fontsize=11)

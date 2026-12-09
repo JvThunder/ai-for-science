@@ -124,7 +124,6 @@ def main():
             exponent=fits[m].get("all_polymers", {}).get("exponent", np.nan),
             exponent_ci95=fits[m].get("all_polymers", {}).get("ci95", [np.nan, np.nan]),
             polymer_valid=pd_ok.valid_all.astype(float).mean() if "valid_all" in pd_ok and len(pd_ok) else np.nan,
-            polymer_planar=pd_ok.planarity_ok.astype(float).mean() if "planarity_ok" in pd_ok and len(pd_ok) else np.nan,
             polymer_clash_free=(pd_ok.clashes == 0).mean() if "clashes" in pd_ok and len(pd_ok) else np.nan,
             test_n=int(len(to)), test_time_median_s=to.time_median_s.median() if len(to) else np.nan,
             test_valid=to.valid_all.astype(float).mean() if "valid_all" in to and len(to) else np.nan,
@@ -153,7 +152,7 @@ def main():
     # per-phase time of the GraphChem3D pipelines (where does the time go as molecules grow?)
     phases = [("t_graph", "graph"), ("t_predict", "prediction"), ("t_place", "placement"),
               ("t_embed", "DG embedding"), ("t_refine", "refinement")]
-    gm = [m for m in ("graphchem3d_dg", "graphchem3d") if m in methods]
+    gm = [m for m in ("graphchem3d", "graphchem3d_dg") if m in methods]   # default pipeline first
     if gm:
         figp, axp = plt.subplots(1, len(gm), figsize=(6 * len(gm), 4.5), squeeze=False)
         for a, m in zip(axp[0], gm):

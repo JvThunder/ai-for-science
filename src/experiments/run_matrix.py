@@ -53,6 +53,8 @@ STEPS = [   # (run name, what this step adds, settings switched on by it)
     ("mirror_invariant", "Δφ loss forgives the handedness a stereo-free graph does not fix (F32)",
      {"data.tie_order": "azimuth", "loss.phi_mirror": True}),
     ("distance_prior", "bond length = learned radii r_A + r_B + correction (F33)", {"model.distance_prior": True}),
+    ("circular_azimuth", "Δφ predicted as a point on a circle (atan2), no saturating ends (F38)",
+     {"model.phi_output": "circular"}),
     ("layernorm", "LayerNorm and an unbounded distance correction (F36, F37)",
      {"model.norm": "layer", "model.distance_correction": "linear"}),
     ("graphchem3d", "stereocentre handedness as an input (F9, R1): the final model",
@@ -63,7 +65,7 @@ ORIGINAL = {**TRAINING_ORIGINAL,
             "data.tie_order": "index", "loss.phi_mirror": False, "model.distance_prior": False,
             "model.norm": "batch", "model.distance_correction": "tanh",
             "data.stereo_input": False, "model.use_chirality": False,
-            "model.use_torsion": False}   # torsion_symmetric only matters with a torsion head
+            "model.use_torsion": False, "model.phi_output": "sigmoid"}   # torsion_symmetric only matters with a torsion head
 
 
 def _ladder():
@@ -111,6 +113,13 @@ PLATEAU = {
 }
 
 
+# F38 check: circular Δφ output on the final model, three seeds (fold-1 val only)
+CIRCULAR_CHECK = {f"circular_seed{s}": {"model.phi_output": "circular", "random_seed": s} for s in (42, 1, 2)}
+# (done 2026-12-09; kept so the runs can be reproduced: FINAL now already has phi_output circular)
+DESCRIPTION.update({k: f"final model with circular Δφ output, seed {v['random_seed']}"
+                    for k, v in CIRCULAR_CHECK.items()})
+
+
 def plan_for(set_name, kfold=5):
     if set_name == "ladder":
         return dict(LADDER)
@@ -118,6 +127,8 @@ def plan_for(set_name, kfold=5):
         return {k: {**FINAL, **v} for k, v in VARIANTS.items()}
     if set_name == "plateau":
         return {k: {**FINAL, **v} for k, v in PLATEAU.items()}
+    if set_name == "circular_check":
+        return {k: {**FINAL, **v} for k, v in CIRCULAR_CHECK.items()}
     if set_name == "cv":
         return {f"cv_fold{f}": {**FINAL, "data.current_fold": f} for f in range(kfold)}
     raise ValueError(set_name)
@@ -169,7 +180,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", type=Path, default=Path("config/config.yaml"))
     ap.add_argument("--runs-root", type=Path, default=Path("runs"))
-    ap.add_argument("--set", choices=["ladder", "variants", "plateau", "cv"], default=None)
+    ap.add_argument("--set", choices=["ladder", "variants", "plateau", "cv", "circular_check"], default=None)
     ap.add_argument("--only", nargs="*", default=None, help="run names from any set (see --list)")
     ap.add_argument("--list", action="store_true", help="print every run name and what it changes")
     ap.add_argument("--dry-run", action="store_true", help="print the runs, write nothing")
@@ -179,10 +190,10 @@ def main():
     base_cfg = yaml.safe_load(args.base.read_text())
     kfold = base_cfg["data"].get("kfold", 5)
     every = {}
-    for s in ("ladder", "variants", "plateau", "cv"):
+    for s in ("ladder", "variants", "plateau", "cv", "circular_check"):
         every.update(plan_for(s, kfold))
     if args.list:
-        for s in ("ladder", "variants", "plateau", "cv"):
+        for s in ("ladder", "variants", "plateau", "cv", "circular_check"):
             print(f"[{s}]")
             for k in plan_for(s, kfold):
                 print(f"  {k:22s} {DESCRIPTION.get(k, '')}")

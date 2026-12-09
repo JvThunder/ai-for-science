@@ -155,11 +155,16 @@ def evaluate(model, element_to_idx, device, cfg, split_file, split, csv_dir, bat
     angles["dphi_abs_err_linear_v1"] = (angles.dphi_pred - angles.dphi_true).abs()
     # Mirror-invariant Δφ (F32): a stereo-free graph does not fix a centre's handedness, so per centre
     # take whichever of label / mirror label (360° − Δφ, all slots) fits better. Slot 0 is excluded.
+    # Same rule as the loss: at centres whose handedness the model was given (stereo input), the label only
+    # (dphi_abs_err_mirror_inv). dphi_abs_err_mirror_inv_everywhere forgives the mirror at every centre, the
+    # definition used for numbers reported before 2026-12-09.
     e_mir = wrap(angles.dphi_pred + angles.dphi_true).abs()
     s0 = angles.slot > 0
     tot = pd.DataFrame({"c": angles.centre, "e": angles.dphi_abs_err_wrapped.where(s0, 0.0),
                         "m": e_mir.where(s0, 0.0)}).groupby("c")[["e", "m"]].transform("sum")
-    angles["dphi_abs_err_mirror_inv"] = angles.dphi_abs_err_wrapped.where(tot.e <= tot.m, e_mir)
+    angles["dphi_abs_err_mirror_inv_everywhere"] = angles.dphi_abs_err_wrapped.where(tot.e <= tot.m, e_mir)
+    angles["dphi_abs_err_mirror_inv"] = angles.dphi_abs_err_wrapped.where(
+        (tot.e <= tot.m) | angles.stereo_input_centre, e_mir)
     # slot 0 has Δφ ≡ 0 by definition → exclude from Δφ statistics
     tors = pd.DataFrame(tors_rows)
     if len(tors):
@@ -182,6 +187,9 @@ def summarise(bonds, angles, tors, out: Path):
         "dphi_heavy_wrapped": stats(dphi[dphi.heavy].dphi_abs_err_wrapped),
         "dphi_all_mirror_inv": stats(dphi.dphi_abs_err_mirror_inv),
         "dphi_heavy_mirror_inv": stats(dphi[dphi.heavy].dphi_abs_err_mirror_inv),
+        "dphi_all_mirror_inv_everywhere": stats(dphi.dphi_abs_err_mirror_inv_everywhere),
+        "dphi_stereocentres": stats(dphi[dphi.stereo_input_centre].dphi_abs_err_wrapped),
+        "n_stereocentre_slots": int(dphi.stereo_input_centre.sum()),
         "dphi_heavy_linear_v1_definition": stats(dphi[dphi.heavy].dphi_abs_err_linear_v1),
         "dphi_heavy_rotatable_ref": stats(dphi[dphi.heavy & dphi.rotatable_ref_bond].dphi_abs_err_wrapped),
         "dphi_heavy_rigid_ref": stats(dphi[dphi.heavy & ~dphi.rotatable_ref_bond].dphi_abs_err_wrapped),

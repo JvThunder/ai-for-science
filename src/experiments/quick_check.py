@@ -43,30 +43,41 @@ def per_type_mae(model, vocab, dev, mols, R):
 
 def dphi_slot_metrics(model, ds, dev, n_batches=4):
     """Δφ MAE over slots >= 1 (slot 0 is 0 by definition), plain and
-    mirror-invariant (per centre: min over label / 360°−label for all slots),
-    plus θ MAE. Same molecules for every checkpoint (first val batches)."""
+    mirror-invariant (per centre: min over label / 360°−label for all slots; at centres whose handedness the
+    model was given (stereo input) the label only, as in the loss), the old everywhere-mirror-invariant value,
+    Δφ at those stereocentres alone, plus θ MAE. Same molecules for every checkpoint (first val batches)."""
     from torch_geometric.loader import DataLoader
     ds.current_file_idx = -1
     from src.train.train_loop import _set_file
     _set_file(ds, 0)
-    plain, mirror, theta, n = 0.0, 0.0, 0.0, 0
+    plain, mirror, mirror_all, theta, n, st_err, st_n = 0.0, 0.0, 0.0, 0.0, 0, 0.0, 0
     for k, b in enumerate(DataLoader(ds, batch_size=1024)):
         if k >= n_batches:
             break
         b = b.to(dev)
         with torch.no_grad():
             out = model(b)
-        for g, tg, mk in ((out[1], b.target_geometry_a, b.bond_mask_a), (out[2], b.target_geometry_b, b.bond_mask_b)):
+        known_a = getattr(b, "stereo_a", None)
+        known_b = getattr(b, "stereo_b", None)
+        for g, tg, mk, kn in ((out[1], b.target_geometry_a, b.bond_mask_a, known_a),
+                              (out[2], b.target_geometry_b, b.bond_mask_b, known_b)):
             tg = tg.view(-1, model.max_bonds, 2)
             mk = mk.view(-1, model.max_bonds).clone()
             mk[:, 0] = 0
             e1 = (torch.remainder(g[:, :, 1] - tg[:, :, 1] + 180, 360) - 180).abs() * mk
             e2 = (torch.remainder(g[:, :, 1] + tg[:, :, 1] + 180, 360) - 180).abs() * mk
             plain += e1.sum().item()
-            mirror += torch.minimum(e1.sum(1), e2.sum(1)).sum().item()
+            best = torch.minimum(e1.sum(1), e2.sum(1))
+            mirror_all += best.sum().item()
+            kn = torch.zeros(e1.shape[0], device=e1.device) if kn is None else kn.view(-1).float()
+            mirror += torch.where(kn > 0.5, e1.sum(1), best).sum().item()
+            st_err += (e1.sum(1) * (kn > 0.5)).sum().item()
+            st_n += (mk.sum(1) * (kn > 0.5)).sum().item()
             theta += ((g[:, :, 0] - tg[:, :, 0]).abs() * mk).sum().item()
             n += mk.sum().item()
     return {"val_dphi_slots_mae": plain / n, "val_dphi_slots_mae_mirror_inv": mirror / n,
+            "val_dphi_slots_mae_mirror_inv_everywhere": mirror_all / n,
+            "val_dphi_stereocentres_mae": st_err / st_n if st_n else float("nan"),
             "val_theta_slots_mae": theta / n}
 
 
@@ -138,11 +149,11 @@ def main():
             mol = to_rdkit(el, b, dft)
             v = validity.check(el, b, pos, aromatic_rings(mol) if mol else None)
             res.append(dict(valid=v["valid_all"], conn=v["connectivity_ok"], bond_ok=v["bond_outliers"] == 0,
-                            planar=v["planarity_ok"], clash_free=v["clashes"] == 0,
+                            arom_dev=v.get("arom_substituent_max_dev", np.nan), clash_free=v["clashes"] == 0,
                             rmsd=heavy_rmsd(mol, pos)[0] if mol is not None else np.nan))
         r = pd.DataFrame(res)
         row.update(recon_valid=r.valid.mean(), recon_conn=r.conn.mean(), recon_bond_ok=r.bond_ok.mean(),
-                   recon_planar=r.planar.mean(), recon_clash_free=r.clash_free.mean(),
+                   recon_arom_dev_median=r.arom_dev.median(), recon_clash_free=r.clash_free.mean(),
                    recon_rmsd_median=r.rmsd.median())
         rows.append(row)
         print(json.dumps({k: (round(v, 4) if isinstance(v, float) else v) for k, v in row.items()}), flush=True)

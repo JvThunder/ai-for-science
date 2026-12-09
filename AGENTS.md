@@ -5,7 +5,7 @@ GraphChem3D: a GATv2 model predicting per-bond local geometry (distance r, polar
 molecular graph, then reconstructing 3D coordinates (BFS placement → multi-start averaging → L-BFGS refinement).
 Paper under major revision at J. Cheminformatics. Reviews: `papers/review.pdf`, `papers/report 1.pdf`.
 
-**Current task:** a clean full rerun with the names below (code ready 2026-12-09; nothing rerun yet). **Paper setup:** model `graphchem3d` (= `config/config.yaml`: distance prior + stereo input + LayerNorm + linear distance correction; trained earlier as `runs/x_stereo_ln`), reconstruction `src/reconstruction/pipeline.py --pipeline full` (placement + refinement), planarity restraint **off** by default (`--planarity` / `w_planar=PLANARITY_WEIGHT` to add it; user decision 2026-12-09), stereo passed when known. Names: no v1/v2 or a–f letters; old names only in PLAN.md history and old `runs/` folders. Read `PLAN.md` (why/what) and `TODO.md` (checklist) first.
+**Current task:** a clean full rerun with the names below (code ready 2026-12-09; nothing rerun yet). **Paper setup:** model `graphchem3d` (= `config/config.yaml`: distance prior + stereo input + LayerNorm + linear distance correction; trained earlier as `runs/x_stereo_ln`), reconstruction `src/reconstruction/pipeline.py --pipeline full` (placement + refinement; with stereo tags the refinement keeps stereocentres, `stereo_strict`, F42), planarity restraint **off** by default (`--planarity` / `w_planar=PLANARITY_WEIGHT` to add it; user decision 2026-12-09), stereo passed when known. Names: no v1/v2 or a–f letters; old names only in PLAN.md history and old `runs/` folders. Read `PLAN.md` (why/what) and `TODO.md` (checklist) first; `HUMAN_TODO.md` lists the decisions a person signs off.
 Scope is code only; do not edit the manuscript.
 
 ## Layout
@@ -40,7 +40,7 @@ Scope is code only; do not edit the manuscript.
   then `uv run python -m src.benchmark.plot <csv> --out <dir>`
 - Uncertainty / error analysis: `uv run python -m src.evaluation.uncertainty_eval --local ... [--global-csv ...]`, `uv run python -m src.analysis.error_by_class --global-csv ... --split val`
 - Dataset stats: `uv run python -m src.analysis.dataset_stats`; bond reference: `uv run python -m src.evaluation.bond_reference`
-- DFT pilot: `... -m src.analysis.dft_settings_pilot prepare|compare`; on HPC `QE_PROFILE=revision python src/simulation/geom_relaxation_mass.py`
+- DFT pilot: **dropped 2026-12-09 (no HPC; dataset fixed as it is)**. Code kept (`src.analysis.dft_settings_pilot`, `QE_PROFILE=revision`) for future work only
 - Permutation test: `GC3D_CKPT=<ckpt> uv run pytest tests/test_permutation_invariance.py -s --no-cov -p no:cacheprovider`
 
 ## Rules
@@ -60,7 +60,7 @@ Scope is code only; do not edit the manuscript.
   final structure. Never extrapolate beyond measured sizes.
 - Report all categories in result tables (full tables to CSV for the SI); no hand-picked rows.
 - Do not change line endings inside a content commit (CRLF normalisation is its own commit).
-- DFT/HPC jobs (WS6) and long retrains: ask the user before launching.
+- The dataset is fixed (user, 2026-12-09): no HPC, no DFT, no new or recomputed reference data. Long retrains: ask the user before launching.
 - Keep emails/personal details out of code, logs and outputs.
 
 ## Known pitfalls (see PLAN.md §1)

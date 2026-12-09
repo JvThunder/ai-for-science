@@ -86,7 +86,7 @@ def main():
             for m, s in sub.groupby("method"):
                 out.append(dict(cls=label, method=m, n=len(s), rmsd_median=s.rmsd_heavy.median(),
                                 rmsd_mean=s.rmsd_heavy.mean(), valid=s.valid_all.mean(),
-                                planar=s.planarity_ok.mean(), conn=s.connectivity_ok.mean()))
+                                conn=s.connectivity_ok.mean()))
     res = pd.DataFrame(out)
     a.out.mkdir(parents=True, exist_ok=True)
     cls.to_csv(a.out / "classes.csv", index=False)

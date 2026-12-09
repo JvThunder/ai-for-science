@@ -1,5 +1,10 @@
 # TODO — code fixes for revision rerun
 
+Decisions for a person to check and sign off (methodology, training pipeline): see `HUMAN_TODO.md`.
+
+**Constraint (user, 2026-12-09):** the dataset is fixed as it is — no HPC, no DFT pilot, no recomputed or new reference data.
+
+
 See PLAN.md for the reasoning behind each item. Tags: `[R1.x]` = Reviewer 1, `[R2.x]` = Reviewer 2, `[Fx]` = finding in PLAN.md §1.
 Status is updated as work proceeds; see PLAN.md §1b for changes to the plan.
 
@@ -16,7 +21,7 @@ Status is updated as work proceeds; see PLAN.md §1b for changes to the plan.
 - [ ] Explain 9,691 (paper) vs 9,566 (CSV) molecules [F15]
 - [x] `src/analysis/dataset_stats.py`: per-file / per-split counts, sizes, bond orders, elements [R1.8]
 - [ ] BLOCKED (input): selection criteria + PubChemQC→submitted→converged funnel needs the authors' job lists/QE outputs [R1.6]
-- [ ] BLOCKED (input): `cpu_budget.py` needs the QE `.out` files from the HPC campaign [R1.6]
+- [ ] BLOCKED (input): `cpu_budget.py` needs the QE `.out` files from the original HPC campaign [R1.6] — only if the authors still have them; no new HPC runs
 - [x] Organic vs metal-containing counts: 9,442 organic / 26 metal / 98 metalloid-noble [R2.4, F27]
 - [ ] BLOCKED: atom-correspondence script not in repo → need it from authors for timing [R1.7]
 - [ ] BLOCKED (input): `src/analysis/pbe_vs_b3lyp.py` needs PubChemQC B3LYP geometries (not in CSVs) [R1.6, R2.3]
@@ -125,7 +130,7 @@ Status is updated as work proceeds; see PLAN.md §1b for changes to the plan.
 - [x] Error analysis by chemistry class code + val run (`src/analysis/error_by_class.py`, results/error_by_class/val/f_prior)
 - [x] Add gc3d_dg to the val class table (300 common molecules; gc3d_dg itself run on all 1722 val)
 - [x] ETKDG / ETKDG+MMFF on all 1722 val molecules → paired comparison (PLAN §1b; results/global/val/f_prior_gc3d_dg/full_val_paired.csv)
-- [ ] Downstream utility: relaxation steps/time to converge from each method's structure (DFT on HPC, or xTB if installed) — needs user OK
+- [ ] Downstream utility: relaxation steps/time to converge from each method's structure — DFT dropped (no HPC); only a local method (MMFF, or xTB if installed), needs user OK
 - [ ] Oligomer series (n = 1…k): time + quality vs length, measured sizes only (part of the benchmark)
 - [x] Benchmark harness: gc3d_dg added, every method in a child process with the same thread budget, memory, failures, 4-panel figure + phases figure; smoke run OK
 - [x] Preliminary CPU benchmark ≤ 2000 bonds (not idle machine) → PLAN §1b
@@ -170,10 +175,10 @@ Status is updated as work proceeds; see PLAN.md §1b for changes to the plan.
 - [x] Record time + RMSD + validity + MMFF energy/atom
 - [x] `python -m src.reconstruction.reconstruct_v2 --smiles … | --graph-json …` CLI; input = graph only [R1.16]
 
-## WS6 — DFT settings (needs decision)
+## WS6 — DFT settings (dropped 2026-12-09: no HPC; dataset fixed)
 - [x] `QE_PROFILE=revision`: fixed occupations, MT isolated correction, D3, enlarged box [R2.2, R2.4, F26]
 - [x] `src/analysis/dft_settings_pilot.py` prepare/compare; 151 inputs written to `pilot_dft/`
-- [ ] HPC: run pilot with `QE_PROFILE=revision`, then `compare`; decide on full rerun (authors)
+- [-] ~~HPC: run pilot, decide on full rerun~~ — dropped (no HPC). Answer R2.2/R2.4 in text: settings as used, their expected effect, limitation stated; `QE_PROFILE=revision` and `pilot_dft/` kept for future work
 
 ## Final
 - [x] `scripts/evaluate_runs.sh`, `src/experiments/summarize.py` (val for selection, test once)
@@ -188,7 +193,23 @@ Status is updated as work proceeds; see PLAN.md §1b for changes to the plan.
 - [x] `run_matrix` rewritten: explicit settings per run (F41), `--list`, side-effect-free `--dry-run`
 - [x] `scripts/run_all.sh` stages; README front page; results page reads the new layout
 - [x] Unused code → `archive/` (archive/README.md); optional tools kept
-- [ ] `scripts/run_all.sh data` → `train` → `ladder` → `extra` (ask before the long training stages)
+- [x] `data` stage done 2026-12-09 (leakage audit reproduced)
+- [ ] **Blocker:** `train` stage collapsed twice (F38, Δφ sigmoid saturation); fix the Δφ output, check on fold-1 val, then retrain
+  - [x] `model.phi_output: circular` added (flag; old = sigmoid)
+  - [x] `run_matrix --set circular_check` (3 seeds) + val comparison: no collapse, Δφ equal, θ +0.05–0.2°
+  - [x] adopted (user 2026-12-09): config.yaml `phi_output: circular`; ladder step `circular_azimuth`
+  - [ ] `run_all.sh train` (final model, circular)
+  - [ ] report.tex ladder section: add the `circular_azimuth` rung after the rerun
+- [x] F42: keep stereocentre handedness in refinement (`stereo_strict`: signed azimuth + chirality volume term); fold-1 val: stereo all-correct 107 → 122 of 123, RMSD/validity unchanged
+- [x] F42: `stereo_strict` is the default whenever stereo tags are given (user 2026-12-09); `--no-stereo-strict` = old
+- [ ] F42 follow-up (optional): chirality check during placement (1/123 val molecules has ring centres inverted at placement)
+- [x] F42: DG pipeline strict by default too — val (300): neutral (stereo 122/123 both ways, ETKDG embedding already right; validity 0.983 both, RMSD +0.005 = run-to-run noise)
+- [x] Local Δφ metric strict at stereocentres (local_metrics, quick_check), like the loss; old one kept as `*_mirror_inv_everywhere`; Δφ at stereocentres reported alone (quick_check is stereo-free by design → no stereocentres there)
+- [x] Training log prints mirror-invariant Δφ next to the plain one (checked with a tiny 1-epoch run)
+- [x] PoseBusters added (dependency 0.6.5; RDKit/torch/numpy unchanged): `src/evaluation/posebusters_eval.py`; global_eval columns pb_<test>, pb_valid, pb_geometry_valid (also for the DFT reference); `--no-posebusters` to skip
+- [ ] PoseBusters on 300 val molecules (final model ± planarity, ETKDG, ETKDG+MMFF) — running; 30-molecule smoke test: GraphChem3D fails PoseBusters' internal clash check more often than ETKDG (to look into)
+- [ ] Results page / ladder table / error_by_class: show pb_valid and pb_geometry_valid as headline validity
+- [ ] `scripts/run_all.sh train` → `ladder` → `extra` (ask before the long training stages)
 - [ ] `scripts/run_all.sh val`, then choose; `CONFIRM_TEST=1 scripts/run_all.sh test` once (a fresh model: disclose as the
       final test evaluation; earlier uses stay disclosed)
 - [ ] `scripts/run_all.sh benchmark` on an idle machine (user launches)

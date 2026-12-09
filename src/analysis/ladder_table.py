@@ -10,7 +10,7 @@ import pandas as pd
 from src.experiments.run_matrix import DESCRIPTION, LADDER
 
 COLS = [("val_distance_mae", "{:.4f}"), ("val_theta_slots_mae", "{:.2f}"), ("val_dphi_slots_mae_mirror_inv", "{:.2f}"),
-        ("recon_valid", "{:.3f}"), ("recon_planar", "{:.3f}"), ("recon_clash_free", "{:.3f}"),
+        ("recon_valid", "{:.3f}"), ("recon_arom_dev_median", "{:.3f}"), ("recon_clash_free", "{:.3f}"),
         ("recon_rmsd_median", "{:.2f}")]
 
 

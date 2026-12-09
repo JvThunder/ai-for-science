@@ -29,6 +29,7 @@ model:
   distance_prior: true
   distance_correction: linear
   norm: layer
+  phi_output: circular
 training:
   num_epochs: 10
   validation_mode: epoch

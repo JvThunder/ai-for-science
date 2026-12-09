@@ -54,6 +54,7 @@ dependencies = [
     "jupyter>=1.0.0",
     "rdkit>=2024.3.5",
     "imageio>=2.35.1",
+    "posebusters>=0.3.1",
 ]
 
 [project.urls]

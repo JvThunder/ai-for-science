@@ -81,7 +81,8 @@ class LocalGeometryGNN(nn.Module):
         torsion_bins: int = 0,
         torsion_detach: bool = False,
         uncertainty: bool = False,
-        norm: str = "batch"
+        norm: str = "batch",
+        phi_output: str = "sigmoid"
     ):
         super().__init__()
         self.max_bonds = max_bonds
@@ -94,6 +95,13 @@ class LocalGeometryGNN(nn.Module):
         # rare contexts stuck at +0.5 Å never recover (e.g. azide N=N predicted 1.87 Å, true 1.15 Å).
         # "linear": unbounded correction r(A) + r(B) + c.
         self.distance_correction = distance_correction
+        # F38: "sigmoid" (old) gives Δφ = 360·sigmoid(z). Δφ is an angle, but the sigmoid has two far-apart ends
+        # (0° and 360°) where its gradient vanishes; the head can saturate there in epoch 1 and never recover.
+        # "circular": the slot decoder predicts a 2D vector (c, s) and Δφ = atan2(s, c), a point on a circle:
+        # no ends, 0° = 360°, gradient everywhere except at the (unreached) origin.
+        if phi_output not in ("sigmoid", "circular"):
+            raise ValueError(f"model.phi_output must be sigmoid|circular, got {phi_output!r}")
+        self.phi_output = phi_output
         if self.distance_prior:
             self.radius = nn.Embedding(vocab_size, 1)
             nn.init.constant_(self.radius.weight, 0.75)
@@ -175,7 +183,7 @@ class LocalGeometryGNN(nn.Module):
 
         # Shared slot decoder: same weights for A and B since the encoders already
         # capture atom-role differences.
-        self.slot_decoder = nn.Linear(slot_dim, 2)
+        self.slot_decoder = nn.Linear(slot_dim, 3 if phi_output == "circular" else 2)
 
         # Uncertainty heads (optional): Laplace scale b (expected |error|) of the distance (Å) and of
         # each slot's θ / Δφ (degrees). They read DETACHED features and are trained on detached
@@ -305,16 +313,9 @@ class LocalGeometryGNN(nn.Module):
         slot_repr_b = base_b.unsqueeze(1) + slot_embs.unsqueeze(0)           # (B, max_bonds, slot_dim)
         geom_b_raw = self.slot_decoder(slot_repr_b)                           # (B, max_bonds, 2)
 
-        # Output activations: θ ∈ [0, 180°], Δφ ∈ [0, 360°]
-        geometry_a = torch.cat([
-            torch.sigmoid(geom_a_raw[:, :, 0:1]) * 180.0,
-            torch.sigmoid(geom_a_raw[:, :, 1:2]) * 360.0,
-        ], dim=-1)
-
-        geometry_b = torch.cat([
-            torch.sigmoid(geom_b_raw[:, :, 0:1]) * 180.0,
-            torch.sigmoid(geom_b_raw[:, :, 1:2]) * 360.0,
-        ], dim=-1)
+        # Output activations: θ ∈ [0, 180°], Δφ ∈ [0, 360°)
+        geometry_a = self._decode_angles(geom_a_raw)
+        geometry_b = self._decode_angles(geom_b_raw)
 
         if self.uncertainty:
             ea_, eb_ = emb_a.detach(), emb_b.detach()
@@ -372,6 +373,18 @@ def init_radii(model: nn.Module, element_to_idx: dict):
 
 def count_parameters(model: nn.Module) -> int:
     return sum(p.numel() for p in model.parameters() if p.requires_grad)
+
+
+def _decode_angles_impl(model, raw):
+    theta = torch.sigmoid(raw[:, :, 0:1]) * 180.0
+    if model.phi_output == "circular":
+        phi = torch.remainder(torch.rad2deg(torch.atan2(raw[:, :, 2:3], raw[:, :, 1:2])), 360.0)
+    else:
+        phi = torch.sigmoid(raw[:, :, 1:2]) * 360.0
+    return torch.cat([theta, phi], dim=-1)
+
+
+LocalGeometryGNN._decode_angles = _decode_angles_impl
 
 
 def initialize_weights(model: nn.Module):

@@ -118,6 +118,10 @@ model:
   # batch = BatchNorm after ReLU (dead channels amplify unusual inputs ×300/layer in eval, F37);
   # layer = LayerNorm per atom. Missing in old checkpoints → batch.
   norm: layer
+  # Δφ output (F38): sigmoid = 360·sigmoid(z), can saturate at 0°/360° and stop learning (3 of 4 LayerNorm runs);
+  # circular = atan2 of a predicted 2D vector (no edges): 0 of 3 seeds collapsed, same Δφ accuracy on fold-1 val
+  # (adopted 2026-12-09). Missing in old checkpoints → sigmoid.
+  phi_output: circular
 
 # Training Configuration
 training:

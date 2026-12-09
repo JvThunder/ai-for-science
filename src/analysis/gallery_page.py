@@ -98,9 +98,13 @@ def _whole(summary_csv, methods, extra=None):
     for k in methods:
         if k in d.index:
             r = d.loc[k]
-            row = {"method": LABELS.get(k, k), **(extra or {}), "n": int(r.n), "valid": r.valid_all_frac,
-                   "connected": r.connectivity_ok_frac, "clash-free": r.clash_free_frac,
-                   "rings planar": r.planarity_ok_frac, "RMSD median (Å)": r.rmsd_heavy_median,
+            row = {"method": LABELS.get(k, k), **(extra or {}), "n": int(r.n),
+                   "PoseBusters valid": r.get("pb_valid_frac", np.nan),
+                   "PoseBusters geometry valid": r.get("pb_geometry_valid_frac", np.nan),
+                   "in-house valid": r.valid_all_frac,
+                   "connected": r.connectivity_ok_frac, "clash-free (in-house)": r.clash_free_frac,
+                   "stereo correct": r.get("stereo_correct_mean", np.nan),
+                   "RMSD median (Å)": r.rmsd_heavy_median,
                    "RMSD mean (Å)": r.rmsd_heavy_mean, "time median (s)": r.time_s_median}
             rows.append(row)
     return rows
@@ -116,10 +120,85 @@ def _geometry(summary_json, methods):
                          for k in methods if k in g])
 
 
-_BEST_WHOLE = {"valid": "max", "connected": "max", "clash-free": "max", "rings planar": "max",
+_BEST_WHOLE = {"PoseBusters valid": "max", "PoseBusters geometry valid": "max", "in-house valid": "max",
+               "connected": "max", "clash-free (in-house)": "max", "stereo correct": "max",
                "RMSD median (Å)": "min", "RMSD mean (Å)": "min", "time median (s)": "min"}
 GC = ("graphchem3d", "graphchem3d_planarity", "graphchem3d_placement", "graphchem3d_dg", "graphchem3d_mmff",
       "graphchem3d_original", "etkdg", "etkdg_mmff")
+
+
+def _posebusters_fail_table(*csvs):
+    """Per-method failure rate of every PoseBusters check, from global_eval.csv files (None without PB columns)."""
+    from src.evaluation.posebusters_eval import TESTS, _key
+    frames = [pd.read_csv(c) for c in csvs if Path(c).exists()]
+    frames = [f for f in frames if "pb_valid" in f.columns]
+    if not frames:
+        return None
+    rows = []
+    for i, f in enumerate(frames):
+        tagged = i > 0
+        for m, s in f.groupby("method"):
+            if tagged and m == "dft_reference":
+                continue
+            r = {"method": LABELS.get(m, m) + (" (stereo tags)" if tagged else ""), "n": len(s)}
+            for t in TESTS:
+                k = _key(t)
+                if k in s and s[k].notna().any():
+                    r[t.replace("_", " ")] = 1.0 - s[k].astype(float).mean()
+            rows.append(r)
+    d = pd.DataFrame(rows)
+    keep = ["method", "n"] + [c for c in d.columns if c not in ("method", "n") and d[c].max() > 0]
+    return d[keep]
+
+
+def _decision_sections():
+    """Val checks behind the decisions of 9 Dec 2026 (circular Δφ output, stereocentres in refinement)."""
+    S = []
+    f = R / "circular_check/val/quick_check.csv"
+    if f.exists():
+        d = pd.read_csv(f)
+        d["run"] = d.checkpoint.str.split("/").str[-3].replace(
+            {"x_stereo_ln": "sigmoid Δφ (earlier final model)", "circular_seed42": "circular Δφ, seed 42",
+             "circular_seed1": "circular Δφ, seed 1", "circular_seed2": "circular Δφ, seed 2"})
+        keep = {"run": "model", "val_distance_mae": "distance MAE (Å)", "val_theta_slots_mae": "θ MAE (°)",
+                "val_dphi_slots_mae_mirror_inv": "Δφ MAE mirror-inv (°)", "recon_valid": "in-house valid",
+                "recon_clash_free": "clash-free", "recon_arom_dev_median": "aromatic off-plane (Å)",
+                "recon_rmsd_median": "RMSD median (Å)"}
+        d = d[[k for k in keep if k in d]].rename(columns=keep)
+        S.append(_section(
+            "Δφ output: sigmoid vs circular (decided 9 Dec)",
+            "Δφ = 360·sigmoid(z) can get stuck at its 0°/360° ends in the first epoch and never learn the azimuth: "
+            "3 of 4 runs with the final settings did (val Δφ ≈ 56° instead of 19°). Predicting Δφ as a point on a "
+            "circle (atan2 of a 2D vector) has no ends. Three seeds, none collapsed, same Δφ accuracy; the spread "
+            "between seeds (valid 0.88–0.95) is larger than the sigmoid/circular difference. Same settings "
+            "otherwise, fold 1, no stereo tags, 300 val molecules.",
+            _table(d, {c: ("max" if "valid" in c or "clash" in c else "min") for c in d.columns if c != "model"},
+                   nd=4), "val · fold 1"))
+    rows = []
+    for name, lab in (("off", "before: mirror forgiven everywhere"),
+                      ("signed_azimuth_only", "signed azimuth restraint at stereocentres"),
+                      ("on", "+ chirality (signed volume) term — default")):
+        c = R / f"stereo_strict/val/{name}/global_eval.csv"
+        if c.exists():
+            g = pd.read_csv(c)
+            for m in ("graphchem3d", "etkdg") if name == "off" else ("graphchem3d",):
+                s = g[g.method == m]
+                st = s.stereo_correct.dropna()
+                rows.append({"refinement": lab if m == "graphchem3d" else "ETKDG (reference)",
+                             "molecules with stereo elements": len(st), "all stereo correct": int((st == 1).sum()),
+                             "stereo correct (mean)": st.mean(), "in-house valid": s.valid_all.mean(),
+                             "RMSD median (Å)": s.rmsd_heavy.median()})
+    if rows:
+        d = pd.DataFrame(rows)
+        S.append(_section(
+            "Stereocentres in the refinement (decided 9 Dec)",
+            "Placement put stereocentres the right way round, but the refinement restrained azimuths "
+            "mirror-invariantly everywhere and could invert ring stereocentres while closing rings. Now, at known "
+            "stereocentres, the azimuth restraint is signed and a chirality term keeps the sign of the volume "
+            "spanned by three neighbours. Earlier final model (sigmoid Δφ), stereo tags given, 300 val molecules.",
+            _table(d, {"stereo correct (mean)": "max", "all stereo correct": "max", "in-house valid": "max",
+                       "RMSD median (Å)": "min"}), "val · fold 1"))
+    return S
 
 
 def metric_sections():
@@ -136,13 +215,16 @@ def metric_sections():
             T = R / f"global/{split}/graphchem3d_stereo/summary.csv"
             if T.exists():
                 rows += _whole(T, ("graphchem3d", "etkdg", "etkdg_mmff"), {"stereo tags": True})
-            d = pd.DataFrame(rows)
+            d = pd.DataFrame(rows).dropna(axis=1, how="all")
             c = G / "global_eval.csv"
+            vcol = "pb_geometry_valid" if "pb_geometry_valid" in pd.read_csv(c, nrows=1).columns else "valid_all"
             notes = [f"GraphChem3D − ETKDG, per-molecule RMSD: {_pfmt(_paired(c, 'graphchem3d', 'etkdg'), ' Å')}",
-                     f"GraphChem3D − ETKDG, valid: {_pfmt(_paired(c, 'graphchem3d', 'etkdg', 'valid_all'))}"]
+                     f"GraphChem3D − ETKDG, PoseBusters geometry valid: {_pfmt(_paired(c, 'graphchem3d', 'etkdg', vcol))}",
+                     f"GraphChem3D − ETKDG + MMFF, PoseBusters geometry valid: "
+                     f"{_pfmt(_paired(c, 'graphchem3d', 'etkdg_mmff', vcol))}"]
             if "graphchem3d_planarity" in set(pd.read_csv(c, usecols=["method"]).method):
-                notes += [f"planarity restraint on − off, valid: "
-                          f"{_pfmt(_paired(c, 'graphchem3d_planarity', 'graphchem3d', 'valid_all'))}",
+                notes += [f"planarity restraint on − off, PoseBusters geometry valid: "
+                          f"{_pfmt(_paired(c, 'graphchem3d_planarity', 'graphchem3d', vcol))}",
                           f"planarity restraint on − off, RMSD: "
                           f"{_pfmt(_paired(c, 'graphchem3d_planarity', 'graphchem3d'), ' Å')}"]
             if (T.parent / "global_eval.csv").exists():
@@ -150,10 +232,24 @@ def metric_sections():
                              f"{_pfmt(_paired(T.parent / 'global_eval.csv', 'graphchem3d', 'etkdg'), ' Å')}")
             S.append(_section(
                 f"Whole molecules ({split})",
-                "Heavy-atom RMSD to DFT after superposition (no reflection). Valid = graph connectivity recovered, no "
-                "clashes, no bond-length outliers, aromatic rings planar. Stereo tags (R/S, E/Z) are given to both "
-                "methods or to neither. Original = the original training and placement-only code.",
+                "Validity is judged by PoseBusters (Buttenschoen et al., Chem. Sci. 2024), the standard test suite "
+                "for generated 3D molecules, with its default thresholds. <i>PoseBusters valid</i> = every check "
+                "passes; <i>geometry valid</i> = the 3D checks only (bond lengths and angles, internal clash, ring "
+                "and C=C flatness, internal energy). The chemistry checks (e.g. a salt is 'not connected') fail "
+                "just as often for the DFT reference, so they cannot separate methods. <i>In-house valid</i> = "
+                "bonds re-detected from the coordinates match the graph, bond lengths within the DFT range, no "
+                "clashes, no broken fragments. Heavy-atom RMSD to the DFT structure after superposition. Stereo "
+                "correct = fraction of R/S and E/Z elements reproduced (molecules with stereo elements only). "
+                "Stereo tags are given to both methods or to neither. Original = the original training and "
+                "placement-only code.",
                 _table(d, _BEST_WHOLE, note="<br>".join(notes)), tag))
+            pb = _posebusters_fail_table(c, T.parent / "global_eval.csv")
+            if pb is not None:
+                S.append(_section(
+                    f"PoseBusters: which checks fail ({split})",
+                    "Fraction of molecules failing each PoseBusters check, per method. The DFT reference row shows "
+                    "the failures that come from the molecule itself (salts, charges), not from a 3D structure.",
+                    _table(pb, {k: "min" for k in pb.columns if k != "method"}), tag))
         F = R / f"structure/{split}/graphchem3d/summary.json"
         if F.exists():
             d = _geometry(F, GC)
@@ -168,11 +264,15 @@ def metric_sections():
             m = json.loads(F.read_text())
             keys = [("distance_all", "distance (Å)"), ("distance_heavy", "distance, heavy atoms (Å)"),
                     ("theta_all", "θ (°)"), ("dphi_all_mirror_inv", "Δφ mirror-invariant (°)"),
+                    ("dphi_stereocentres", "Δφ at stereocentres, given handedness (°)"),
                     ("dphi_heavy_rigid_ref", "Δφ heavy, rigid reference (°)")]
             d = pd.DataFrame([{"quantity": lab, "n": m[k]["n"], "MAE": m[k]["mae"], "RMSE": m[k]["rmse"]}
                               for k, lab in keys if k in m])
             S.append(_section(f"Per-bond predictions ({split})",
-                              "The model's own output, before any 3D structure is built, vs DFT.",
+                              "The model's own output, before any 3D structure is built, vs DFT. Δφ "
+                              "mirror-invariant: at a centre whose handedness the graph does not fix (e.g. CH₂), "
+                              "the label or its mirror image, whichever is closer; at stereocentres whose "
+                              "handedness is given as input, the label only.",
                               _table(d, nd=4), tag))
 
     f = R / "ladder/val/quick_check.csv"
@@ -185,7 +285,7 @@ def metric_sections():
         d = d.sort_values("order")
         keep = {"run": "step", "what it adds": "what it adds", "val_distance_mae": "distance MAE (Å)",
                 "val_theta_slots_mae": "θ MAE (°)", "val_dphi_slots_mae_mirror_inv": "Δφ MAE mirror-inv (°)",
-                "recon_valid": "valid", "recon_planar": "rings planar", "recon_clash_free": "clash-free",
+                "recon_valid": "valid", "recon_arom_dev_median": "aromatic off-plane (Å)", "recon_clash_free": "clash-free",
                 "recon_rmsd_median": "RMSD median (Å)"}
         d = d[list(keep)].rename(columns=keep)
         S.append(_section(
@@ -193,8 +293,10 @@ def metric_sections():
             "Each step retrains with one more change than the step above (fold 1). Per-bond errors on the whole val "
             "fold; structures for the first val molecules with the default pipeline and no stereo tags, so every "
             "step gets the same input.",
-            _table(d, {c: ("max" if c in ("valid", "rings planar", "clash-free") else "min")
+            _table(d, {c: ("max" if c in ("valid", "clash-free") else "min")
                        for c in d.columns if c not in ("step", "what it adds")}, nd=4), "val · fold 1"))
+
+    S += _decision_sections()
 
     f = R / "leakage/summary.json"
     if f.exists():
@@ -360,8 +462,10 @@ def build_page(out: Path):
 <title>GraphChem3D — example structures and metrics</title>
 <script src="https://3Dmol.org/build/3Dmol-min.js"></script><style>{CSS}</style></head><body>
 <header><h1>GraphChem3D — example structures and validation metrics</h1>
-<p>Example molecules are from the validation split (fold 1). Drag to rotate, scroll to zoom — all views of a
-molecule move together. Bonds drawn are the input graph's bonds.</p></header>
+<p>Final model <b>graphchem3d</b> (distance prior, circular Δφ output, LayerNorm, stereo input) with the default
+pipeline (placement + refinement; known stereocentres kept; planarity restraint off unless stated). Example molecules
+are from the validation split (fold 1). Drag to rotate, scroll to zoom — all views of a molecule move together. Bonds
+drawn are the input graph's bonds.</p></header>
 <div class="wrap"><nav>{''.join(nav)}</nav><main>
 <div id="mol"><div class="bar"><h2 id="gt"></h2><span class="sub" id="gs"></span>
 <div class="seg"><button class="on" onclick="seg(this,'style','bs')">Ball &amp; stick</button>

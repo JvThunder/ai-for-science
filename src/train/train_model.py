@@ -284,6 +284,7 @@ def create_model(config, device):
         torsion_bins=config['model'].get('torsion_bins', 0),
         torsion_detach=config['model'].get('torsion_detach', False),
         uncertainty=config['model'].get('uncertainty', False),
+        phi_output=config['model'].get('phi_output', 'sigmoid'),
         norm=config['model'].get('norm', 'batch')
     ).to(device)
 

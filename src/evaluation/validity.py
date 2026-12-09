@@ -15,10 +15,12 @@ All thresholds are fixed here and are independent of the refinement objective
   of reference molecules (intramolecular H-bonds stay below it); an absolute
   "vdW sum − 0.6 Å" rule flagged 19% of the references and was rejected;
 * fragments: connected components of the re-perceived bond graph;
-* ring planarity: max out-of-plane deviation of aromatic ring atoms (Å) and of
-  their directly attached atoms (catches out-of-plane aromatic H, Fig. 4 issue).
-  planarity_ok: substituent deviation < 0.40 Å (flags 0.8% of fold-0 DFT references;
-  real molecules have some crowded, genuinely non-planar substituents).
+* ring planarity: measured, NOT part of validity (user decision 2026-12-09): max out-of-plane deviation of
+  aromatic ring atoms and of their directly attached atoms (Å), reported as arom_ring_max_dev /
+  arom_substituent_max_dev. Until 2026-12-09 valid_all also required substituent deviation < 0.40 Å
+  (planarity_ok); it was dropped because the optional planarity restraint optimises the same quantity.
+
+valid_all = connectivity recovered, no clashes, no bond-length outliers, fragments as in the graph.
 """
 
 import json
@@ -35,7 +37,6 @@ VDW = {"H": 1.10, "C": 1.70, "N": 1.55, "O": 1.52, "F": 1.47, "P": 1.80, "S": 1.
        "Br": 1.85, "I": 1.98, "Si": 2.10, "B": 1.92, "Se": 1.90}
 # bond-order shortening (Å) applied to the covalent-radius sum (single/aromatic/double/triple)
 CLASH_FACTOR = 0.55
-PLANARITY_MAX = 0.40
 ORDER_SHORTEN = {1.0: 0.0, 1.5: 0.10, 2.0: 0.17, 3.0: 0.30}
 
 
@@ -154,7 +155,5 @@ def check(elements: List[str], bonds: List[Dict], pos: np.ndarray, aromatic_ring
                 dev_sub = max(dev_sub, float(np.max(np.abs((pos[subs] - c) @ normal))))
         out["arom_ring_max_dev"] = dev_ring
         out["arom_substituent_max_dev"] = dev_sub
-    out["planarity_ok"] = out.get("arom_substituent_max_dev", 0.0) < PLANARITY_MAX
-    out["valid_all"] = bool(out["connectivity_ok"] and clashes == 0 and outl == 0
-                            and out["fragments_ok"] and out["planarity_ok"])
+    out["valid_all"] = bool(out["connectivity_ok"] and clashes == 0 and outl == 0 and out["fragments_ok"])
     return out

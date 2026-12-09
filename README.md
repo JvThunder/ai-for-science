@@ -72,6 +72,7 @@ depend on what `config/config.yaml` contains.
 | `canonical_order` | neighbour slots ordered from the graph, not from atom numbering |
 | `mirror_invariant` | Δφ loss forgives the handedness a stereo-free graph does not fix |
 | `distance_prior` | bond length = learned radii r_A + r_B + a learned correction |
+| `circular_azimuth` | Δφ predicted as a point on a circle (atan2) instead of through a sigmoid, so training cannot get stuck at 0°/360° |
 | `layernorm` | LayerNorm and an unbounded distance correction |
 | `graphchem3d` | stereocentre handedness as an input: **the final model** (= `config/config.yaml`) |
 

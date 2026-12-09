@@ -676,10 +676,40 @@ def _make_fg_np(n, bonds, angles, dihed, planar, clash):
     return fg
 
 
+def _with_chirality(fg, g: MolGraph, w, m):
+    """fg plus the stereocentre volume term (see refine, stereo_strict); analytic gradient."""
+    cs = np.array(list(g.chiral), int)
+    o = np.array([g.chiral[c][0][:3] for c in cs], int)
+    s = np.array([g.chiral[c][1] for c in cs], float)
+
+    def f(x):
+        e, G = fg(x)
+        P = x.reshape(-1, 3)
+        u, v, z = P[o[:, 0]] - P[cs], P[o[:, 1]] - P[cs], P[o[:, 2]] - P[cs]
+        V = np.sum(u * np.cross(v, z), 1)
+        over = np.clip(m - s * V, 0.0, None)
+        if not over.any():
+            return e, G
+        k = (-2.0 * w * over * s)[:, None]                       # dE/dV
+        gu, gv, gz = k * np.cross(v, z), k * np.cross(z, u), k * np.cross(u, v)
+        n = len(P)
+        Gc = (_scatter3(n, o[:, 0], gu) + _scatter3(n, o[:, 1], gv) + _scatter3(n, o[:, 2], gz)
+              - _scatter3(n, cs, gu + gv + gz))
+        return e + w * float(np.sum(over ** 2)), G + Gc.ravel()
+    return f
+
+
 def refine(g: MolGraph, pred, pos0: np.ndarray, w_bond=10.0, w_angle=1.0, w_torsion=0.0, w_azimuth=0.1, w_clash=1.0,
            clash_scale=0.7, rounds=3, maxiter=300, use_torsion=True, w_planar=0.0, w_tdist=0.0, tdist_kappa=None,
-           backend="numpy"):
+           backend="numpy", stereo_strict=True, w_chiral=1.0, chiral_margin=0.5):
     """
+    stereo_strict (F42, default on since 2026-12-09; False = old behaviour): keep the handedness of known
+    stereocentres (g.chiral, from stereo_mol; without stereo tags there are none and nothing changes). Two changes:
+      * the azimuth restraint is signed at those centres (mirror-invariant elsewhere, as the loss, F32);
+      * a chirality term w_chiral Σ_c max(0, m − s_c·V_c)², V_c = (n0−c)·((n1−c)×(n2−c)) for three of c's
+        neighbours and s_c = ±1 the wanted sign, m = chiral_margin (Å³). A tetrahedral centre has |V| ≈ 2–3 Å³,
+        so the term is zero for a correct centre and only resists inversion, which ring closure otherwise
+        causes (val check 2026-12-09: placement right, refinement inverted ring centres).
     Phase 3: minimise
         w_bond    Σ_bonds ((|pi-pj| - r̂)/r̂)²
       + w_angle   Σ_angles (cos α - cos α̂)²
@@ -706,8 +736,10 @@ def refine(g: MolGraph, pred, pos0: np.ndarray, w_bond=10.0, w_angle=1.0, w_tors
     # mirror-invariant azimuth restraints for models trained with loss.phi_mirror
     # (their per-bond handedness is arbitrary by construction, F32)
     is_az = np.arange(len(tt)) >= n_tors
-    mirror = torch.as_tensor((is_az & bool(pred.get("_phi_mirror", False))) |
-                             (~is_az & bool(pred.get("_torsion_mirror", False))))
+    mirror_np = (is_az & bool(pred.get("_phi_mirror", False))) | (~is_az & bool(pred.get("_torsion_mirror", False)))
+    if stereo_strict and g.chiral:
+        mirror_np = mirror_np & ~(is_az & np.isin(t1, list(g.chiral)))
+    mirror = torch.as_tensor(mirror_np)
     T = lambda a: torch.as_tensor(a, dtype=torch.long)
     bi_, bj_, br_ = T(bi), T(bj), torch.as_tensor(br, dtype=torch.float64)
     a1_, ac_, a2_ = T(a1), T(ac), T(a2)
@@ -796,6 +828,8 @@ def refine(g: MolGraph, pred, pos0: np.ndarray, w_bond=10.0, w_angle=1.0, w_tors
             (pairs[:, 0], pairs[:, 1], clash_scale * (radii[pairs[:, 0]] + radii[pairs[:, 1]]), w_clash)
             if len(pairs) else None)
 
+        if stereo_strict and g.chiral and w_chiral > 0:
+            fg = _with_chirality(fg, g, w_chiral, chiral_margin)
         res = minimize(fg, x, jac=True, method="L-BFGS-B", options={"maxiter": maxiter})
         x = res.x
     return x.reshape(-1, 3)
@@ -807,7 +841,7 @@ def refine(g: MolGraph, pred, pos0: np.ndarray, w_bond=10.0, w_angle=1.0, w_tors
 def reconstruct(model, elements, bond_dicts, element_to_idx, device, max_bonds: int,
                 refine_steps: bool = True, use_torsion_in_refine: bool = True,
                 default_torsion: float = 180.0, start: Optional[int] = None, w_planar: float = 0.0,
-                stereo_mol=None):
+                stereo_mol=None, stereo_strict: bool = True):
     """
     Full pipeline (placement + refinement). Returns (positions, info) where info holds per-phase
     wall-clock times (s) and anchoring statistics.
@@ -840,7 +874,7 @@ def reconstruct(model, elements, bond_dicts, element_to_idx, device, max_bonds: 
 
     if refine_steps:
         t = time.perf_counter()
-        pos = refine(g, pred, pos, use_torsion=use_torsion_in_refine, w_planar=w_planar)
+        pos = refine(g, pred, pos, use_torsion=use_torsion_in_refine, w_planar=w_planar, stereo_strict=stereo_strict)
         info["t_refine"] = time.perf_counter() - t
     else:
         info["t_refine"] = 0.0

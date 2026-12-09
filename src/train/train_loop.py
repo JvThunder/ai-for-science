@@ -187,6 +187,7 @@ def validate_on_file(
     rmse_sum = 0.0
     theta_abs_sum = theta_sq_sum = phi_abs_sum = phi_sq_sum = 0.0
     n_slots = 0.0
+    phi_mir_sum, n_mir = 0.0, 0.0      # mirror-invariant Δφ (as the loss: strict at known stereocentres)
     total_samples = 0
 
     max_val_batches = config['training'].get('max_val_batches', None)
@@ -233,8 +234,8 @@ def validate_on_file(
                 # divided by the bond count instead of the slot count).
                 target_geom_b = data.target_geometry_b.view(batch_size, max_bonds, 2)
                 bond_mask_b = data.bond_mask_b.view(batch_size, max_bonds)
-                for pg, tg, m in ((pred_geom_a, target_geom_a, bond_mask_a),
-                                  (pred_geom_b, target_geom_b, bond_mask_b)):
+                for pg, tg, m, kn in ((pred_geom_a, target_geom_a, bond_mask_a, getattr(data, 'stereo_a', None)),
+                                      (pred_geom_b, target_geom_b, bond_mask_b, getattr(data, 'stereo_b', None))):
                     d_theta = torch.abs(pg[:, :, 0] - tg[:, :, 0])
                     d_phi = torch.abs(torch.remainder(pg[:, :, 1] - tg[:, :, 1] + 180.0, 360.0) - 180.0)
                     theta_abs_sum += torch.sum(d_theta * m).item()
@@ -242,6 +243,16 @@ def validate_on_file(
                     phi_abs_sum += torch.sum(d_phi * m).item()
                     phi_sq_sum += torch.sum(d_phi ** 2 * m).item()
                     n_slots += m.sum().item()
+                    # mirror-invariant Δφ over slots ≥ 1 (F32): per centre, label or mirror label, whichever fits
+                    # better; label only where the model was given the handedness. The plain Δφ above counts every
+                    # mirror choice as an error, so it stays high (~19°) even for a well-trained model.
+                    mk = m.clone()
+                    mk[:, 0] = 0
+                    e1 = (d_phi * mk).sum(1)
+                    e2 = (torch.abs(torch.remainder(pg[:, :, 1] + tg[:, :, 1] + 180.0, 360.0) - 180.0) * mk).sum(1)
+                    known = torch.zeros_like(e1) if kn is None else kn.view(-1).float()
+                    phi_mir_sum += torch.where(known > 0.5, e1, torch.minimum(e1, e2)).sum().item()
+                    n_mir += mk.sum().item()
 
             pbar.set_postfix({
                 'Loss': f"{total_loss/num_batches:.4f}",
@@ -266,6 +277,8 @@ def validate_on_file(
             metrics['theta_rmse_deg'] = (theta_sq_sum / n_slots) ** 0.5
             metrics['dphi_mae_deg'] = phi_abs_sum / n_slots      # wrapped (periodic)
             metrics['dphi_rmse_deg'] = (phi_sq_sum / n_slots) ** 0.5
+        if n_mir > 0:
+            metrics['dphi_mirror_inv_mae_deg'] = phi_mir_sum / n_mir
 
     # Free memory after validation
     gc.collect()
@@ -748,7 +761,8 @@ def train_multi_file(
             print(f"Epoch {epoch + 1} validation ({ev['n_bonds']} bonds, {time.time() - vt:.1f}s): "
                   f"loss {ev['total_loss']:.6f}, dist MAE {ev.get('distance_mae', float('nan')):.4f} Å, "
                   f"θ MAE {ev.get('theta_mae_deg', float('nan')):.2f}°, "
-                  f"Δφ MAE {ev.get('dphi_mae_deg', float('nan')):.2f}°, "
+                  f"Δφ MAE {ev.get('dphi_mae_deg', float('nan')):.2f}° "
+                  f"(mirror-invariant {ev.get('dphi_mirror_inv_mae_deg', float('nan')):.2f}°), "
                   f"lr {optimizer.param_groups[0]['lr']:.2e}")
             if scheduler is not None:
                 if isinstance(scheduler, torch.optim.lr_scheduler.ReduceLROnPlateau):

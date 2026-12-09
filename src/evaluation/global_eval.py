@@ -3,7 +3,8 @@ Whole-molecule evaluation on the TEST split (R2.7, R1.3, R1.17 quality part).
 
 For every test molecule and every method, records:
   wall-clock time (per phase for GraphChem3D), heavy-atom and all-atom RMSD to
-  the DFT geometry (symmetry-aware), validity checks (src/evaluation/validity.py),
+  the DFT geometry (symmetry-aware), PoseBusters checks (src/evaluation/posebusters_eval.py; headline validity:
+  pb_valid, pb_geometry_valid), in-house checks (src/evaluation/validity.py: valid_all),
   and the MMFF energy of the structure relative to the MMFF-minimised DFT
   geometry (ΔE, kcal/mol; single point, plus after a short 200-step relaxation).
 
@@ -26,7 +27,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from src.evaluation import validity  # noqa: E402
+from src.evaluation import posebusters_eval, validity  # noqa: E402
 from src.evaluation.molio import heavy_rmsd, iter_split_molecules, to_rdkit  # noqa: E402
 
 from src.evaluation.methods import METHODS as ALL_METHODS  # noqa: E402
@@ -121,6 +122,11 @@ def main():
                     help="weight of the planarity restraint for graphchem3d_planarity (default PLANARITY_WEIGHT)")
     ap.add_argument("--start", choices=["degree", "center"], default="degree",
                     help="placement start atom: highest degree (default) or midpoint of the graph diameter")
+    ap.add_argument("--no-stereo-strict", dest="stereo_strict", action="store_false",
+                    help="refinement may invert known stereocentres (behaviour before 2026-12-09, F42); "
+                         "by default it keeps them (only matters with --stereo)")
+    ap.add_argument("--no-posebusters", dest="posebusters", action="store_false",
+                    help="skip the PoseBusters checks (~0.1–0.8 s per structure; on by default)")
     ap.add_argument("--stereo", action="store_true",
                     help="give R/S + E/Z tags (from the DFT reference, = isomeric SMILES) to GraphChem3D and ETKDG; "
                          "adds stereo_correct per molecule")
@@ -170,17 +176,18 @@ def main():
             results["graphchem3d_original"] = (p, time.perf_counter() - t, {})
         if {"graphchem3d", "graphchem3d_placement", "graphchem3d_mmff"} & set(args.methods):
             p, info = reconstruct(model, el, bonds, vocab, device, max_bonds, refine_steps=True, stereo_mol=st_mol,
-                                  start=start)
+                                  start=start, stereo_strict=args.stereo_strict)
             t_p1 = info["t_graph"] + info["t_predict"] + info["t_place"]
             results["graphchem3d_placement"] = (info["pos_phase1"], t_p1, info)
             results["graphchem3d"] = (p, info["t_total"], info)
         if "graphchem3d_planarity" in args.methods:
             p, info = reconstruct(model, el, bonds, vocab, device, max_bonds, refine_steps=True, stereo_mol=st_mol,
-                                  start=start, w_planar=w_planar)
+                                  start=start, w_planar=w_planar, stereo_strict=args.stereo_strict)
             results["graphchem3d_planarity"] = (p, info["t_total"], info)
         if "graphchem3d_dg" in args.methods:
             from src.reconstruction.pipeline import reconstruct_dg
-            p, info = reconstruct_dg(model, el, bonds, vocab, device, max_bonds, stereo_mol=st_mol)
+            p, info = reconstruct_dg(model, el, bonds, vocab, device, max_bonds, stereo_mol=st_mol,
+                                     refine_kw={"stereo_strict": args.stereo_strict})
             results["graphchem3d_dg"] = (p, info["t_total"] if "t_total" in info else np.nan, info)
         if "graphchem3d_mmff" in args.methods and mol is not None:
             p, _, info = results["graphchem3d"]
@@ -207,6 +214,8 @@ def main():
                 row["dE_mmff_sp"] = mmff_energy(mol, p) - e_ref
                 row["dE_mmff_relax200"] = mmff_energy(mol, p, relax_steps=200) - e_ref
             row.update(validity.check(el, bonds, p, rings))
+            if args.posebusters:                  # standard checks (headline validity, HUMAN_TODO E1)
+                row.update(posebusters_eval.check(mol, p))
             if st_ref is not None and (st_ref[0] or st_ref[1]):
                 from src.evaluation.molio import stereo_labels
                 from rdkit import Chem
@@ -230,6 +239,8 @@ def main():
         r = dict(cid=cid, method="dft_reference", n_atoms=len(el), n_bonds=len(bonds), status="ok",
                  rmsd_heavy=0.0, rmsd_all=0.0)
         r.update(validity.check(el, bonds, dft, rings))
+        if args.posebusters:
+            r.update(posebusters_eval.check(mol, dft))
         rows.append(r)
         if (k + 1) % 50 == 0:
             print(f"{k + 1} molecules", flush=True)
@@ -253,8 +264,11 @@ def summarise(df):
         "bond_outlier_frac_mean": ("bond_outlier_frac", "mean"),
         "clash_free_frac": ("clashes", lambda c: float(np.mean(c == 0))),
         "fragments_ok_frac": ("fragments_ok", "mean"),
-        "planarity_ok_frac": ("planarity_ok", "mean"),
+        "pb_valid_frac": ("pb_valid", "mean"),
+        "pb_geometry_valid_frac": ("pb_geometry_valid", "mean"),
         "valid_all_frac": ("valid_all", "mean"),
+        "stereo_correct_mean": ("stereo_correct", "mean"),          # molecules with a stereo element only
+        "stereo_all_correct_frac": ("stereo_correct", lambda c: float(np.mean(c.dropna() == 1)) if c.notna().any() else np.nan),
         "time_s_median": ("time_s", "median"),
     }
     if "arom_substituent_max_dev" in ok:
