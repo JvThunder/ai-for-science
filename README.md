@@ -1,214 +1,143 @@
-# Stereochemistry-Aware 3D Reconstruction GCN
+# GraphChem3D: 3D molecular structures from the bond graph
 
-GATv2-based model that predicts local molecular geometry in spherical coordinates (r, θ, φ) for stereochemically-aware 3D structure reconstruction.
+GraphChem3D builds a 3D structure of a molecule from its bond graph alone (elements, bonds, bond orders, and
+stereo tags when known). No coordinates go in.
 
-The model (`LocalGeometryGCN`) outputs per-bond predictions: distance (r), polar angle (θ), and relative azimuthal angle (Δφ) for each neighbour slot of both endpoint atoms. Key architecture features: dynamic GATv2 attention with native bond-type edge features, residual connections, separate geometry heads per atom role with cross-atom context, bond-slot positional embeddings, and optional chirality scalar input.
+**The idea.** Bond lengths and bond angles are almost fixed by an atom's bonded neighbourhood, so a network can
+learn them from a small piece of the graph around each bond. GraphChem3D never predicts coordinates directly. For
+every bond A–B it predicts three *local* quantities that do not depend on how the molecule is rotated:
 
-## Project Layout
+* the bond length *r*;
+* the bond angle *θ* from the bond to each neighbour of A and of B;
+* the relative azimuth *Δφ*: how far around the bond axis each neighbour sits, relative to the previous one.
+
+A 3D structure is then assembled from these local pieces:
+
+1. **Predict** every bond in one batched pass of a GATv2 network over the bond's neighbourhood;
+2. **Place** atoms outwards from a start atom (breadth-first), each from its predicted bond length, angle and azimuth;
+3. **Refine** all atoms together (L-BFGS) so that the structure agrees with every prediction at once and has no clashes.
+
+Every step is local, so the cost grows almost linearly with molecule size. This is what makes long polymers
+practical, where RDKit's ETKDG (whose cost grows roughly with the cube of the size) times out.
+What the graph does *not* fix, such as rotation about single bonds, is not learned. Neither ETKDG nor GraphChem3D
+can know which of several low-energy conformers the DFT reference happens to be in.
+
+## Quick start
+
+```bash
+uv sync                                    # environment (PyTorch, PyTorch Geometric, RDKit)
+uv run python -m src.reconstruction.pipeline --smiles "C[C@H](N)C(=O)O" \
+    --checkpoint runs/graphchem3d/checkpoints/best_model.pt --out alanine.xyz
+```
+
+`@`/`@@` in the SMILES are passed to the model as stereo input (`--no-stereo` ignores them).
+Options: `--pipeline full|placement|dg|auto` (default `full` = placement + refinement), `--planarity` (adds an
+aromatic planarity restraint to the refinement; off by default).
+
+## Reproducing every result
+
+`scripts/run_all.sh` runs everything from the raw CSVs, in stages. Each stage says how long it takes:
+
+```bash
+scripts/run_all.sh data        # fixed split, bond reference, dataset statistics, leakage audit
+scripts/run_all.sh train       # the final model -> runs/graphchem3d
+scripts/run_all.sh ladder      # one run per step from the original training to the final model
+scripts/run_all.sh extra       # variants, capacity / data-size runs, 5-fold cross-validation
+scripts/run_all.sh val         # every validation table (all choices are made on validation data)
+CONFIRM_TEST=1 scripts/run_all.sh test   # the held-out test set, once, at the end
+scripts/run_all.sh benchmark   # runtime + quality for every method, CPU and GPU (idle machine only)
+scripts/run_all.sh examples    # example structures + the interactive results page
+```
+
+The results page (`results/examples/examples_3d.html`) shows rotatable example structures next to the DFT
+reference and ETKDG, plus every metric table. Open it with
+`python -m http.server -d results/examples 8765`, then http://127.0.0.1:8765/examples_3d.html.
+
+Rules the stages follow: train/val/test membership comes only from `splits/split_seed42.json`; configurations
+are chosen on the validation fold; the test set is evaluated once; timings are measured on one machine, CPU and
+GPU separately, after a warm-up, at least 3 repeats, and never extrapolated beyond the measured sizes.
+
+## Names used in the code and the results
+
+**Training runs** (`uv run python -m src.experiments.run_matrix --list`). The ladder goes from the original
+training to the final model, one change per step. Every run states all of its settings, so the ladder does not
+depend on what `config/config.yaml` contains.
+
+| Run | Adds |
+|---|---|
+| `original` | the original training code and settings (first submission) |
+| `training_fixes` | validation once per epoch, cosine learning-rate schedule, AdamW |
+| `random_orientation` | bond direction A/B swapped at random in training |
+| `periodic_azimuth` | periodic Δφ loss (359° and 1° are 2° apart) |
+| `canonical_order` | neighbour slots ordered from the graph, not from atom numbering |
+| `mirror_invariant` | Δφ loss forgives the handedness a stereo-free graph does not fix |
+| `distance_prior` | bond length = learned radii r_A + r_B + a learned correction |
+| `layernorm` | LayerNorm and an unbounded distance correction |
+| `graphchem3d` | stereocentre handedness as an input: **the final model** (= `config/config.yaml`) |
+
+Other sets: `variants` (alternatives that were checked and not adopted), `plateau` (smaller/larger model, less
+data) and `cv` (the final model on each of the 5 folds).
+
+**Methods** in the result tables (`src/evaluation/methods.py`):
+
+| Method | What it is |
+|---|---|
+| `graphchem3d` | the default pipeline: placement + refinement |
+| `graphchem3d_planarity` | the same + aromatic planarity restraint |
+| `graphchem3d_placement` | placement only, no refinement |
+| `graphchem3d_dg` | GraphChem3D distances as bounds in RDKit distance geometry, then refinement |
+| `graphchem3d_mmff` | `graphchem3d` + MMFF94 optimisation |
+| `graphchem3d_original` | the original placement-only code (first submission) |
+| `etkdg`, `etkdg_mmff` | RDKit ETKDGv3, without and with MMFF94 optimisation |
+
+## Layout
 
 ```text
-.
-|-- config/
-|-- data/
-|-- scripts/
-|-- src/
-|   |-- reconstruction/
-|   |   |-- reconstruction.py          # Core reconstruct_from_center logic
-|   |   |-- molecules.py              # MoleculeReconstructor base class + all molecule classes
-|   |   |-- reconstruct_acetylsalicylic_acid.py  # Aspirin (C9H8O4)  ──┐
-|   |   |-- reconstruct_cyclohexane.py           # Cyclohexane (C6H12)  |
-|   |   |-- reconstruct_naphthalene.py           # Naphthalene (C10H8)  | thin wrappers
-|   |   |-- reconstruct_polymer_peg.py           # PEG                  | around molecules.py
-|   |   |-- reconstruct_polymer_polyester.py     # Polyester            |
-|   |   |-- reconstruct_polymer_polystyrene.py   # Polystyrene          |
-|   |   |-- reconstruct_polymer_polytetrafluoroethylene.py  # PTFE    ──┘
-|   |   `-- reconstruct_polymer_time.py          # Timing benchmark across polymer sizes
-|   |-- simulation/
-|   |   |-- geom_relaxation_mass.py   # Batch geometry relaxation via Quantum ESPRESSO
-|   |   |-- compound/                 # Per-compound input files (subdirs 3–7)
-|   |   `-- pseudo/PBE/USPP/          # PBE ultrasoft pseudopotentials (.UPF)
-|   |-- train/
-|   |-- utils/
-|   |   |-- model.py      # LocalGeometryGCN (GATv2)
-|   |   |-- dataset.py
-|   |   |-- geometry.py
-|   |   `-- config.py
-|   `-- metrics_calculation.py  # Bond + angle error metrics vs ground truth
-|-- checkpoints/
-|-- logs/
-`-- pyproject.toml
+config/config.yaml           the final model's settings
+splits/                      fixed train/val/test split (by PubChem CID), bond-length reference
+Database_final/              20 CSVs, ~9.5k molecules: PubChem graph + PBE geometry + atom mapping
+src/utils/                   dataset (streaming CSV, subgraphs, folds), geometry, model (GATv2), loss
+src/train/                   training entry point and loop
+src/reconstruction/          pipeline.py (predict, place, refine; SMILES CLI), molecules.py (figure molecules)
+src/evaluation/              per-bond errors, whole-molecule evaluation, validity checks, final-structure geometry
+src/experiments/             run_matrix (every training run), quick_check (fast model comparison)
+src/benchmark/               runtime + quality benchmark and its plot
+src/analysis/                dataset statistics, leakage audit, example gallery and results page
+src/simulation/              Quantum ESPRESSO relaxation driver (DFT reference)
+scripts/run_all.sh           every stage above
+archive/                     code no longer used, kept as a record (archive/README.md)
+tests/                       permutation invariance, stereo consistency
 ```
 
-## Table of Contents
-
-- [Project Layout](#project-layout)
-- [Setup With uv](#setup-with-uv)
-- [Running The Project](#running-the-project)
-- [Data](#data)
-- [Training](#training)
-- [Reconstruction](#reconstruction)
-- [Metrics](#metrics)
-- [Visualisation](#visualisation)
-
-## Setup With uv
-
-1. Install `uv` if it is not already on your machine.
-
-```bash
-# Windows
-winget install Astral-sh.uv
-
-# macOS / Linux
-curl -LsSf https://astral.sh/uv/install.sh | sh
-```
-
-2. Create the project environment and install dependencies.
-
-```bash
-uv venv
-uv sync
-```
-
-`uv sync` installs all dependencies defined in [pyproject.toml](pyproject.toml).
-
-If you need a GPU build of PyTorch or a specific wheel index, configure that before syncing, for example:
-
-```bash
-uv pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118
-```
-
-## Running The Project
-
-Use `uv run` to execute commands inside the project environment without manually activating a virtualenv.
-
-### Quick Commands (via scripts)
-
-For Linux/macOS:
-```bash
-./scripts/train.sh              # Train model
-./scripts/reconstruct.sh        # Reconstruct geometry
-```
-
-For Windows:
-```cmd
-scripts\train.bat
-scripts\reconstruct.bat
-```
-
-### Direct Python Commands
-
-```bash
-uv run python -m src.train.train_model
-uv run python -m src.reconstruction.reconstruction
-```
+Tests: `GC3D_CKPT=runs/graphchem3d/checkpoints/best_model.pt uv run pytest tests -s --no-cov -p no:cacheprovider`.
 
 ## Data
 
-Place CSV files in `./data/`. Each file is one epoch. Files must contain:
+Each CSV row is one molecule. The columns used:
 
 | Column | Description |
 |--------|-------------|
-| `geometry_xyz` | XYZ format 3D coordinates (DFT-optimised) |
-| `bonds_geom_valence` | JSON bond list with `i`, `j`, `order` keys |
-| `atoms.aid_pubchem` | PubChem atom IDs |
-| `atoms.element_pubchem` | Atomic numbers |
-| `bonds.aid1_pubchem` / `bonds.aid2_pubchem` | PubChem bond endpoints |
-| `bonds.order_pubchem` | Bond orders (1/2/3/4) |
-| `Pubchem_to_xyz_aid_mapping` | Maps PubChem atom order → XYZ atom order |
+| `geometry_xyz` | DFT-optimised (PBE) coordinates, XYZ format |
+| `bonds_geom_valence` | bond list with `i`, `j`, `order` |
+| `atoms.aid_pubchem`, `atoms.element_pubchem` | PubChem atom ids and atomic numbers |
+| `bonds.aid1_pubchem`, `bonds.aid2_pubchem`, `bonds.order_pubchem` | PubChem bonds and bond orders |
+| `Pubchem_to_xyz_aid_mapping` | PubChem atom order → XYZ atom order |
 
-PubChem columns are used by default. Falls back to `geometry_xyz` / `bonds_geom_valence` if `Pubchem_to_xyz_aid_mapping` contains `"error"`.
+PubChem columns are used by default; rows whose mapping contains `error` fall back to `geometry_xyz` /
+`bonds_geom_valence`.
 
-## Training
+## History
 
-Edit `config/config.yaml` to set `data.train_folder`, then:
+The original behaviour stays reachable for comparison: the `original` training run sets every old flag, and
+`--pipeline original` in the figure scripts (`src/reconstruction/reconstruct_<molecule>.py`) uses the original
+placement code. `PLAN.md` lists every problem found in the original code (F1–F40), why it mattered and how it
+was fixed. Runs made before 2026-12-09 used other names; their folders keep their exact `config.yaml`:
 
-```bash
-uv run python -m src.train.train_model
-```
+| Old run | Now |
+|---|---|
+| `v1_exact` | `original` |
+| `a_train`, `b_orient`, `c_wrapped`, `d_canonical`, `e_mirror`, `f_prior` | `training_fixes` … `distance_prior` |
+| `n_layernorm_linear` | `layernorm` |
+| `x_stereo_ln` | `graphchem3d` |
 
-Resume from checkpoint:
-```bash
-# Set in config/config.yaml:
-training:
-  resume_from_latest: true
-```
-
-Checkpoints are saved to `checkpoints/`, logs to `logs/`.
-Enable Weights & Biases with `logging.use_wandb: true` and `wandb login`.
-
-## Reconstruction
-
-```bash
-# Linux/macOS
-./scripts/reconstruct.sh
-
-# Windows
-scripts\reconstruct.bat
-
-# Or Python directly
-uv run python -m src.reconstruction.reconstruction
-```
-
-Requires a trained checkpoint at `checkpoints/best_model.pt`. Edit the `__main__` block to set `csv_path` and `molecule_indices`.
-
-### Molecule-Specific Scripts
-
-Each script hard-codes a molecule's topology, runs `reconstruct_from_center`, exports an XYZ file and a PNG, and prints a bond-length analysis. All accept `--output_dir` (default: `polymer_results/`).
-
-| Script | Molecule | Formula |
-|--------|----------|---------|
-| `reconstruct_acetylsalicylic_acid.py` | Aspirin | C9H8O4 |
-| `reconstruct_cyclohexane.py` | Cyclohexane | C6H12 |
-| `reconstruct_naphthalene.py` | Naphthalene | C10H8 |
-| `reconstruct_polymer_peg.py` | PEG | -(CH2CH2O)n- |
-| `reconstruct_polymer_polyester.py` | Polyester | -(OC-R-COO-R')n- |
-| `reconstruct_polymer_polystyrene.py` | Polystyrene | -(CH2CH(C6H5))n- |
-| `reconstruct_polymer_polytetrafluoroethylene.py` | PTFE | -(CF2CF2)n- |
-| `reconstruct_polymer_time.py` | Polystyrene timing | — |
-
-```bash
-uv run python src/reconstruction/reconstruct_cyclohexane.py --output_dir results/
-uv run python src/reconstruction/reconstruct_naphthalene.py --output_dir results/
-uv run python src/reconstruction/reconstruct_acetylsalicylic_acid.py --output_dir results/
-uv run python src/reconstruction/reconstruct_polymer_polystyrene.py --output_dir results/
-```
-
-## Metrics
-
-`src/metrics_calculation.py` evaluates a trained model against ground-truth DFT geometries from CSV files. It computes per-bond distance errors and per-slot local angle errors (θ, Δφ), grouped by bond type and order.
-
-```bash
-uv run python src/metrics_calculation.py \
-  --root path/to/project \
-  --csv-dir path/to/B3YLP_Database
-```
-
-| Argument | Default | Description |
-|----------|---------|-------------|
-| `--root` | *(required)* | Project root containing `checkpoints/` and `config/` |
-| `--csv-dir` | *(required)* | Directory of input CSV files |
-| `--checkpoint` | `<root>/checkpoints/best_model.pt` | Model checkpoint |
-| `--config` | `<root>/config/config.yaml` | Config YAML |
-| `--out-bond-csv` | `<root>/local_training_style_bond_details.csv` | Per-bond predictions |
-| `--out-angle-csv` | `<root>/local_training_style_angle_details.csv` | Per-angle predictions |
-| `--out-summary` | `<root>/local_training_style_summary.txt` | Aggregated summary |
-
-Outputs three files: a bond-level CSV, an angle-level CSV, and a summary TXT with MAE/RMSE tables grouped by bond type/order and angle type.
-
-## Visualisation
-
-Visualise the nth row of a CSV as an interactive 3D HTML:
-
-```bash
-# Row 0 (default)
-uv run python src/visualize_molecule.py
-
-# Specific row
-uv run python src/visualize_molecule.py --row 5
-
-# Custom CSV and output
-uv run python src/visualize_molecule.py --row 2 --csv path/to/file.csv --out mol.html
-```
-
-Opens automatically in the browser. Atoms are coloured by element (CPK), bonds styled by order (solid=single, dashed=double, dotted=aromatic).
-
+Old pipeline names `v2` / `v2_p1` / `v1` are still accepted as `full` / `placement` / `original`.

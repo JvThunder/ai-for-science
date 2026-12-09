@@ -1,0 +1,98 @@
+{
+ "n_molecules": 9566,
+ "per_split": {
+  "test": {
+   "n": 957,
+   "bonds": 37650
+  },
+  "train/val": {
+   "n": 8609,
+   "bonds": 337832
+  }
+ },
+ "per_file": {
+  "Compound_batch_001_props_geom_cleaned.csv": 479,
+  "Compound_batch_002_props_geom_cleaned.csv": 479,
+  "Compound_batch_003_props_geom_cleaned.csv": 479,
+  "Compound_batch_004_props_geom_cleaned.csv": 479,
+  "Compound_batch_005_props_geom_cleaned.csv": 479,
+  "Compound_batch_006_props_geom_cleaned.csv": 479,
+  "Compound_batch_007_props_geom_cleaned.csv": 478,
+  "Compound_batch_008_props_geom_cleaned.csv": 478,
+  "Compound_batch_009_props_geom_cleaned.csv": 478,
+  "Compound_batch_010_props_geom_cleaned.csv": 478,
+  "Compound_batch_011_props_geom_cleaned.csv": 478,
+  "Compound_batch_012_props_geom_cleaned.csv": 478,
+  "Compound_batch_013_props_geom_cleaned.csv": 478,
+  "Compound_batch_014_props_geom_cleaned.csv": 478,
+  "Compound_batch_015_props_geom_cleaned.csv": 478,
+  "Compound_batch_016_props_geom_cleaned.csv": 478,
+  "Compound_batch_017_props_geom_cleaned.csv": 478,
+  "Compound_batch_018_props_geom_cleaned.csv": 478,
+  "Compound_batch_019_props_geom_cleaned.csv": 478,
+  "Compound_batch_020_props_geom_cleaned.csv": 478
+ },
+ "class_counts": {
+  "organic": 9442,
+  "metalloid/noble": 98,
+  "metal-containing": 26
+ },
+ "metal_molecules_by_metal": {
+  "Cu": 2,
+  "Ca": 2,
+  "Na": 5,
+  "Mg": 4,
+  "Ni": 1,
+  "Ga": 1,
+  "Zn": 2,
+  "Li": 2,
+  "Be": 2,
+  "Al": 4,
+  "Cr": 1
+ },
+ "element_atom_counts": {
+  "H": 175981,
+  "C": 143196,
+  "O": 24921,
+  "N": 15139,
+  "Cl": 2287,
+  "S": 1703,
+  "F": 1493,
+  "Br": 414,
+  "P": 232,
+  "Si": 90,
+  "As": 15,
+  "Se": 12,
+  "B": 11,
+  "Ge": 5,
+  "Na": 5,
+  "Mg": 4,
+  "Al": 4,
+  "Cu": 2,
+  "Ca": 2,
+  "Zn": 2,
+  "Li": 2,
+  "Be": 2,
+  "Ni": 1,
+  "Ga": 1,
+  "Cr": 1
+ },
+ "bond_order_counts": {
+  "1.0": 292023,
+  "2.0": 20448,
+  "1.5": 62407,
+  "3.0": 586,
+  "7.0": 13,
+  "6.0": 5
+ },
+ "atoms": {
+  "min": 2.0,
+  "median": 35.0,
+  "max": 180.0
+ },
+ "bonds": {
+  "min": 1.0,
+  "median": 37.0,
+  "max": 180.0
+ }
+}

@@ -58,12 +58,24 @@ def load_trained_model(
         device = torch.device(device)
     print(f"Using device: {device}")
 
-    # Load config
+    # Load checkpoint first: its stored config is the source of truth for the
+    # architecture (the repo config did not match the released v1 checkpoint).
+    checkpoint = torch.load(checkpoint_path, map_location=device, weights_only=False)
     config = load_config(config_path)
+    ckpt_cfg = checkpoint.get('config', {}) if isinstance(checkpoint, dict) else {}
+    if ckpt_cfg.get('model'):
+        # Use the checkpoint's own settings *wholesale*: a flag that is absent
+        # from an older checkpoint must mean "old behaviour", not inherit
+        # today's default from config.yaml.
+        config['model'] = dict(ckpt_cfg['model'])
+        config['data'] = dict(ckpt_cfg.get('data', {}))
 
-    # Load element vocabulary
-    elements_txt = config['data'].get('elements_txt', 'elements.txt')
-    element_to_idx = get_element_vocab(txt_path=elements_txt)
+    # Element vocabulary: prefer the one stored in the checkpoint
+    if config['data'].get('element_vocab'):
+        element_to_idx = dict(config['data']['element_vocab'])
+    else:
+        elements_txt = config['data'].get('elements_txt', 'elements.txt')
+        element_to_idx = get_element_vocab(txt_path=elements_txt)
     vocab_size = len(element_to_idx)
 
     # Create model with same architecture
@@ -76,11 +88,16 @@ def load_trained_model(
         depth=config['model'].get('depth', 1),
         use_bond_types=config['model'].get('use_bond_types', True),
         num_bond_types=config['model'].get('num_bond_types', 4),
-        bond_embedding_dim=config['model'].get('bond_embedding_dim', 8)
+        bond_embedding_dim=config['model'].get('bond_embedding_dim', 8),
+        use_chirality=config['model'].get('use_chirality', True),
+        use_torsion=config['model'].get('use_torsion', False),
+        distance_prior=config['model'].get('distance_prior', False),
+        distance_correction=config['model'].get('distance_correction', 'tanh'),
+        torsion_bins=config['model'].get('torsion_bins', 0),
+        torsion_detach=config['model'].get('torsion_detach', False),
+        uncertainty=config['model'].get('uncertainty', False),
+        norm=config['model'].get('norm', 'batch')
     ).to(device)
-
-    # Load checkpoint
-    checkpoint = torch.load(checkpoint_path, map_location=device)
 
     # Handle different checkpoint formats
     if 'model_state_dict' in checkpoint:
@@ -89,6 +106,18 @@ def load_trained_model(
         model.load_state_dict(checkpoint['state_dict'])
     else:
         model.load_state_dict(checkpoint)
+
+    # Data-processing settings the model was trained with; inference must match.
+    model.canonical_order = bool(config['data'].get('canonical_neighbor_order', False))
+    model.subgraph_depth = int(config['data'].get('subgraph_depth', 1))
+    model.random_orientation = bool(config['data'].get('random_orientation', False))
+    model.tie_order = config['data'].get('tie_order', 'index')
+    model.phi_mirror = bool(config.get('loss', {}).get('phi_mirror', False))
+    model.torsion_symmetric = bool(config.get('loss', {}).get('torsion_symmetric', False))
+    model.edge_features = str(config['data'].get('edge_features', 'basic'))
+    model.torsion_bins = int(config['model'].get('torsion_bins', 0)) if config['model'].get('use_torsion', False) else 0
+    model.uncertainty = bool(config['model'].get('uncertainty', False))
+    model.stereo_input = bool(config['data'].get('stereo_input', False))
 
     model.eval()
     print(f"Loaded model from {checkpoint_path}")

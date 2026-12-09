@@ -4,6 +4,21 @@ from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 import threading
 from datetime import datetime
 import re
+
+# ---------------------------------------------------------------------------
+# Settings profile (revision, reviewer 2 comments 2 and 4).
+#   QE_PROFILE=v1        reproduces the v1 inputs exactly (MV smearing, no
+#                        isolated-system correction, no dispersion).
+#   QE_PROFILE=revision  fixed occupations (closed-shell organics; avoids
+#                        fractional LUMO occupation), Martyna-Tuckerman
+#                        isolated-system correction (removes spurious
+#                        interaction of polar molecules with periodic images),
+#                        Grimme D3 dispersion, and a cubic box enlarged so that
+#                        it is >= 2x the molecular extent + 4 A (MT requirement).
+# NOTE (v1): `assume_isolated` and `nspin` were defined below but never written
+# to the QE input, so they had no effect.
+# ---------------------------------------------------------------------------
+QE_PROFILE = os.environ.get("QE_PROFILE", "v1")
 # ================== PATH SETTINGS ==================
 pw_exe     = "/app/apps/qe/7.4-icx24-mkl/bin/pw.x"      # Linux QE binary
 pseudo_dir = "pseudo"       # adjust to your pseudopotential path
@@ -328,6 +343,11 @@ def prepare_job(path):
     cell = "\n".join(cell_lines) if cell_lines else (
         "CELL_PARAMETERS angstrom\n 20 0 0\n 0 20 0\n 0 0 20" if sys_type == "molecule" else ""
     )
+    if QE_PROFILE == "revision" and sys_type == "molecule" and atoms:
+        xyz = [(a[1], a[2], a[3]) for a in atoms]
+        extent = max(max(c[k] for c in xyz) - min(c[k] for c in xyz) for k in range(3))
+        L = max(20.0, 2.0 * extent + 4.0)
+        cell = f"CELL_PARAMETERS angstrom\n {L:.4f} 0 0\n 0 {L:.4f} 0\n 0 0 {L:.4f}"
 
     # Ion block
     if calc_type in ("relax", "vc-relax") or calc_type.startswith("vc-relax"):
@@ -405,6 +425,13 @@ def prepare_job(path):
         f"smearing = '{smearing}'",
         f"degauss = {degauss}"
     ]
+
+    if QE_PROFILE == "revision":
+        system_lines = [l for l in system_lines
+                        if not l.startswith(("occupations", "smearing", "degauss"))]
+        system_lines += ["occupations = 'fixed'", "nspin = 1", "vdw_corr = 'dft-d3'"]
+        if sys_type == "molecule":
+            system_lines.append("assume_isolated = 'mt'")
 
     system_block = "  " + ",\n  ".join(system_lines)
     pseudo_dir_qe = pseudo_dir_selected.replace("\\", "/")

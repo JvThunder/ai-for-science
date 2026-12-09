@@ -26,6 +26,12 @@ import numpy as np
 import yaml
 
 sys.path.insert(0, 'src')
+# reconstruction.py imports `src.utils...`; the thin wrapper scripts only added
+# `src/` to sys.path, so in v1 they failed with "No module named 'src'".
+_ROOT = Path(__file__).resolve().parents[2]
+for _p in (str(_ROOT), str(_ROOT / "src")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 from reconstruction.reconstruction import load_trained_model, reconstruct_from_center
 
 _ELEMENT_COLORS = {
@@ -159,7 +165,8 @@ class MoleculeReconstructor(ABC):
 
     def run(self, output_dir,
             checkpoint_path: str = 'checkpoints/best_model.pt',
-            config_path: str = 'config/config.yaml') -> None:
+            config_path: str = 'config/config.yaml',
+            pipeline: str = 'full', planarity: bool = False) -> None:
         """Load model → build topology → reconstruct → analyze → export."""
         output_dir = Path(output_dir)
         output_dir.mkdir(exist_ok=True)
@@ -179,23 +186,36 @@ class MoleculeReconstructor(ABC):
         print(f"\n[2] Building {self.name} topology...")
         elements, bonds = self.build_topology()
 
-        print("\n[3] Reconstructing 3D structure...")
-        start_atom = self.choose_start_atom(elements, bonds)
-        positions, _, _, _, _ = reconstruct_from_center(
-            model=model,
-            elements=elements,
-            bonds_data=bonds,
-            element_to_idx=element_vocab,
-            device=device,
-            max_bonds=config['data']['max_bonds'],
-            start_atom=start_atom,
-        )
+        print(f"\n[3] Reconstructing 3D structure (pipeline={pipeline})...")
+        max_bonds = model.max_bonds
+        pipeline = {'v1': 'original', 'v2': 'full', 'v2_p1': 'placement'}.get(pipeline, pipeline)  # old names
+        if pipeline == 'original':
+            # the original figures used this path: phase 1 only, unanchored torsions (PLAN.md F4/F5)
+            start_atom = self.choose_start_atom(elements, bonds)
+            positions, _, _, _, _ = reconstruct_from_center(
+                model=model, elements=elements, bonds_data=bonds, element_to_idx=element_vocab,
+                device=device, max_bonds=max_bonds, start_atom=start_atom)
+        else:
+            # paper setup: full = placement + refinement for every molecule; auto = dg up to 250 bonds
+            from reconstruction.pipeline import PLANARITY_WEIGHT, reconstruct_auto
+            positions, info = reconstruct_auto(model, elements, bonds, element_vocab, device, max_bonds,
+                                               pipeline=pipeline, w_planar=PLANARITY_WEIGHT if planarity else 0.0)
+            pipeline = info['pipeline']
+            print(f"  pipeline {pipeline}; phase times (s): " +
+                  ", ".join(f"{k[2:]} {v:.3f}" for k, v in info.items() if k.startswith('t_')))
         print(f"  Reconstructed {len(positions)} atom positions")
         self.analyze(elements, positions, bonds)
 
+        # Validity report (R1.3): reported for every figure structure
+        from evaluation import validity
+        rep = validity.check(elements, bonds, positions)
+        print("  Validity: " + ", ".join(f"{k}={v}" for k, v in rep.items()))
+        import json as _json
+        (output_dir / f"{self.output_stem}_{pipeline}_validity.json").write_text(_json.dumps(rep, indent=1, default=float))
+
         print("\n[4] Exporting files...")
-        self.export_xyz(elements, positions, output_dir / f"{self.output_stem}.xyz")
-        self.visualize(elements, positions, bonds, output_dir / f"{self.output_stem}.png")
+        self.export_xyz(elements, positions, output_dir / f"{self.output_stem}_{pipeline}.xyz")
+        self.visualize(elements, positions, bonds, output_dir / f"{self.output_stem}_{pipeline}.png")
 
         print("\n" + "=" * 60)
         print("Reconstruction complete!")
@@ -207,10 +227,17 @@ class MoleculeReconstructor(ABC):
         parser.add_argument('--output_dir', default='polymer_results')
         parser.add_argument('--checkpoint', default='checkpoints/best_model.pt')
         parser.add_argument('--config', default='config/config.yaml')
+        parser.add_argument('--pipeline', default='full',
+                            choices=['full', 'placement', 'dg', 'auto', 'original', 'v2', 'v2_p1', 'v1'],
+                            help="full (paper) = placement + refinement; placement = placement only; dg = GraphChem3D + "
+                                 "distance geometry; auto = dg up to 250 bonds, full above; original = the original "
+                                 "phase-1 code. (v2 / v2_p1 / v1: old names of full / placement / original)")
+        parser.add_argument('--planarity', action='store_true',
+                            help='add the aromatic planarity restraint to the refinement (off by default)')
         self.add_args(parser)
         args = parser.parse_args()
         self.apply_args(args)
-        self.run(args.output_dir, args.checkpoint, args.config)
+        self.run(args.output_dir, args.checkpoint, args.config, args.pipeline, args.planarity)
 
 
 # =============================================================================
@@ -548,7 +575,12 @@ class PTFE(MoleculeReconstructor):
             bonds.append({'i': c, 'j': f2, 'order': 1.0})
             if c_idx < n_carbons - 1:
                 bonds.append({'i': c, 'j': c + 3, 'order': 1.0})
-        n_f = 2 * n_carbons
+        # Terminal CF3 caps. v1 left both end carbons with only 3 bonds (a
+        # diradical), i.e. a chemically invalid input graph.
+        for c_end in ([0, 3 * (n_carbons - 1)] if n_carbons > 1 else [0, 0]):
+            f = atom_idx; elements.append('F'); atom_idx += 1
+            bonds.append({'i': c_end, 'j': f, 'order': 1.0})
+        n_f = 2 * n_carbons + 2
         print(f"Created PTFE chain ({n_carbons} carbons): {len(elements)} atoms ({n_carbons}C + {n_f}F), {len(bonds)} bonds")
         return elements, bonds
 

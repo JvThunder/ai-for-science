@@ -1,0 +1,16 @@
+Using device: cuda
+Configuration loaded from: config/config.yaml
+Loaded model from runs/x_stereo_ln/checkpoints/best_model.pt
+  Vocabulary size: 70
+  Max bonds: 7
+50 molecules
+100 molecules
+150 molecules
+200 molecules
+250 molecules
+300 molecules
+                 n  rmsd_heavy_median  rmsd_heavy_mean  rmsd_all_median  connectivity_ok_frac  bond_outlier_frac_mean  clash_free_frac  fragments_ok_frac  planarity_ok_frac  valid_all_frac  time_s_median  arom_subst_dev_median  dE_relax200_median  n_failed
+method                                                                                                                                                                                                                                                          
+dft_reference  300           0.000000         0.000000         0.000000              1.000000                0.000000         0.996667                1.0           0.983333            0.98            NaN               0.054836                 NaN         0
+gc3d_v2_full   300           1.400155         1.588559         1.920646              0.940000                0.002396         0.946667                1.0           0.973333            0.93       0.091914               0.004787            1.445607         0
+gc3d_v2_p1     300           1.987833         2.248675         2.505400              0.196667                0.047455         0.363333                1.0           0.880000            0.15       0.028715               0.027094            2.292718         0

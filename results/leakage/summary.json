@@ -1,0 +1,7 @@
+{
+ "molecule IDs shared between test / folds": "0",
+ "test molecules with the same 2D graph as a training molecule": "26 of 957 (2.7%)",
+ "val (fold 1) molecules with the same 2D graph as a training molecule": "28 of 1722 (1.6%)",
+ "elements only in test": "Li, Zn",
+ "elements only in val": "Ga, Li, Zn"
+}

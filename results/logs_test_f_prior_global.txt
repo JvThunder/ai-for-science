@@ -1,0 +1,922 @@
+[01:19:58] 
+
+****
+Invariant Violation
+bad direction in linearSearch
+Violation occurred on line 268 in file /project/build/temp.linux-x86_64-cpython-313/rdkit/Code/Numerics/Optimizer/BFGSOpt.h
+Failed Expression: status >= 0
+----------
+Stacktrace:
+ 0# Invar::Invariant::toString[abi:cxx11]() const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libRDKitRDGeneral-73eadc7e.so.1
+ 1# Invar::operator<<(std::ostream&, Invar::Invariant const&) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libRDKitRDGeneral-73eadc7e.so.1
+ 2# ForceFields::ForceField::minimize(unsigned int, std::vector<RDKit::Snapshot, std::allocator<RDKit::Snapshot> >*, unsigned int, double, double) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/ForceField/../../rdkit.libs/libRDKitForceField-7f2410aa.so.1
+ 3# 0x000072A348A83985 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/ForceField/rdForceField.so
+ 4# boost::python::objects::function::call(_object*, _object*) const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 5# 0x000072A57F0DA378 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 6# boost::python::detail::exception_handler::operator()(boost::function_n<void> const&) const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 7# 0x000072A343EC42C3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdSLNParse.so
+ 8# 0x000072A343584CC3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdDepictor.so
+ 9# 0x000072A343603AB3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdChemReactions.so
+10# 0x000072A343603B03 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdChemReactions.so
+11# 0x000072A34807F243 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdMolChemicalFeatures.so
+12# 0x000072A343B2A223 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdmolfiles.so
+13# 0x000072A343B2A273 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdmolfiles.so
+14# 0x000072A5D38D3CE3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdCIPLabeler.so
+15# 0x000072A348EC9713 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+16# 0x000072A348E479AF in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+17# 0x000072A348E4798F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+18# 0x000072A348E4796F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+19# 0x000072A348E4794F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+20# 0x000072A348E4792F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+21# 0x000072A349432A53 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+22# 0x000072A349432AA3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+23# 0x000072A349432AF3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+24# 0x000072A349432B43 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+25# boost::python::handle_exception_impl(boost::function_n<void>) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+26# 0x000072A57F0D73F2 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+27# _PyObject_MakeTpCall in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+28# _PyEval_EvalFrameDefault in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+29# PyEval_EvalCode in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+30# 0x000000000069FA3E in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+31# 0x000000000058DAAE in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+32# PyObject_Vectorcall in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+33# _PyEval_EvalFrameDefault in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+34# 0x00000000006C0AFF in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+35# Py_RunMain in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+36# Py_BytesMain in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+37# 0x000072A6A0A2A1CA in /lib/x86_64-linux-gnu/libc.so.6
+38# __libc_start_main in /lib/x86_64-linux-gnu/libc.so.6
+39# 0x000000000067ECD2 in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+----------
+****
+
+Using device: cuda
+Configuration loaded from: config/config.yaml
+Loaded model from runs/f_prior/checkpoints/best_model.pt
+  Vocabulary size: 70
+  Max bonds: 7
+50 molecules
+100 molecules
+[01:20:46] 
+
+****
+Invariant Violation
+bad direction in linearSearch
+Violation occurred on line 268 in file /project/build/temp.linux-x86_64-cpython-313/rdkit/Code/Numerics/Optimizer/BFGSOpt.h
+Failed Expression: status >= 0
+----------
+Stacktrace:
+ 0# Invar::Invariant::toString[abi:cxx11]() const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libRDKitRDGeneral-73eadc7e.so.1
+ 1# Invar::operator<<(std::ostream&, Invar::Invariant const&) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libRDKitRDGeneral-73eadc7e.so.1
+ 2# ForceFields::ForceField::minimize(unsigned int, std::vector<RDKit::Snapshot, std::allocator<RDKit::Snapshot> >*, unsigned int, double, double) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/ForceField/../../rdkit.libs/libRDKitForceField-7f2410aa.so.1
+ 3# 0x000072A348A83985 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/ForceField/rdForceField.so
+ 4# boost::python::objects::function::call(_object*, _object*) const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 5# 0x000072A57F0DA378 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 6# boost::python::detail::exception_handler::operator()(boost::function_n<void> const&) const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 7# 0x000072A343EC42C3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdSLNParse.so
+ 8# 0x000072A343584CC3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdDepictor.so
+ 9# 0x000072A343603AB3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdChemReactions.so
+10# 0x000072A343603B03 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdChemReactions.so
+11# 0x000072A34807F243 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdMolChemicalFeatures.so
+12# 0x000072A343B2A223 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdmolfiles.so
+13# 0x000072A343B2A273 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdmolfiles.so
+14# 0x000072A5D38D3CE3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdCIPLabeler.so
+15# 0x000072A348EC9713 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+16# 0x000072A348E479AF in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+17# 0x000072A348E4798F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+18# 0x000072A348E4796F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+19# 0x000072A348E4794F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+20# 0x000072A348E4792F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+21# 0x000072A349432A53 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+22# 0x000072A349432AA3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+23# 0x000072A349432AF3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+24# 0x000072A349432B43 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+25# boost::python::handle_exception_impl(boost::function_n<void>) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+26# 0x000072A57F0D73F2 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+27# _PyObject_MakeTpCall in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+28# _PyEval_EvalFrameDefault in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+29# PyEval_EvalCode in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+30# 0x000000000069FA3E in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+31# 0x000000000058DAAE in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+32# PyObject_Vectorcall in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+33# _PyEval_EvalFrameDefault in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+34# 0x00000000006C0AFF in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+35# Py_RunMain in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+36# Py_BytesMain in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+37# 0x000072A6A0A2A1CA in /lib/x86_64-linux-gnu/libc.so.6
+38# __libc_start_main in /lib/x86_64-linux-gnu/libc.so.6
+39# 0x000000000067ECD2 in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+----------
+****
+
+150 molecules
+[01:21:12] 
+
+****
+Invariant Violation
+bad direction in linearSearch
+Violation occurred on line 268 in file /project/build/temp.linux-x86_64-cpython-313/rdkit/Code/Numerics/Optimizer/BFGSOpt.h
+Failed Expression: status >= 0
+----------
+Stacktrace:
+ 0# Invar::Invariant::toString[abi:cxx11]() const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libRDKitRDGeneral-73eadc7e.so.1
+ 1# Invar::operator<<(std::ostream&, Invar::Invariant const&) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libRDKitRDGeneral-73eadc7e.so.1
+ 2# ForceFields::ForceField::minimize(unsigned int, std::vector<RDKit::Snapshot, std::allocator<RDKit::Snapshot> >*, unsigned int, double, double) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/ForceField/../../rdkit.libs/libRDKitForceField-7f2410aa.so.1
+ 3# 0x000072A348A83985 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/ForceField/rdForceField.so
+ 4# boost::python::objects::function::call(_object*, _object*) const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 5# 0x000072A57F0DA378 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 6# boost::python::detail::exception_handler::operator()(boost::function_n<void> const&) const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 7# 0x000072A343EC42C3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdSLNParse.so
+ 8# 0x000072A343584CC3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdDepictor.so
+ 9# 0x000072A343603AB3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdChemReactions.so
+10# 0x000072A343603B03 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdChemReactions.so
+11# 0x000072A34807F243 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdMolChemicalFeatures.so
+12# 0x000072A343B2A223 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdmolfiles.so
+13# 0x000072A343B2A273 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdmolfiles.so
+14# 0x000072A5D38D3CE3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdCIPLabeler.so
+15# 0x000072A348EC9713 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+16# 0x000072A348E479AF in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+17# 0x000072A348E4798F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+18# 0x000072A348E4796F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+19# 0x000072A348E4794F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+20# 0x000072A348E4792F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+21# 0x000072A349432A53 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+22# 0x000072A349432AA3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+23# 0x000072A349432AF3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+24# 0x000072A349432B43 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+25# boost::python::handle_exception_impl(boost::function_n<void>) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+26# 0x000072A57F0D73F2 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+27# _PyObject_MakeTpCall in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+28# _PyEval_EvalFrameDefault in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+29# PyEval_EvalCode in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+30# 0x000000000069FA3E in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+31# 0x000000000058DAAE in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+32# PyObject_Vectorcall in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+33# _PyEval_EvalFrameDefault in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+34# 0x00000000006C0AFF in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+35# Py_RunMain in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+36# Py_BytesMain in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+37# 0x000072A6A0A2A1CA in /lib/x86_64-linux-gnu/libc.so.6
+38# __libc_start_main in /lib/x86_64-linux-gnu/libc.so.6
+39# 0x000000000067ECD2 in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+----------
+****
+
+200 molecules
+[01:21:18] 
+
+****
+Invariant Violation
+bad direction in linearSearch
+Violation occurred on line 268 in file /project/build/temp.linux-x86_64-cpython-313/rdkit/Code/Numerics/Optimizer/BFGSOpt.h
+Failed Expression: status >= 0
+----------
+Stacktrace:
+ 0# Invar::Invariant::toString[abi:cxx11]() const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libRDKitRDGeneral-73eadc7e.so.1
+ 1# Invar::operator<<(std::ostream&, Invar::Invariant const&) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libRDKitRDGeneral-73eadc7e.so.1
+ 2# ForceFields::ForceField::minimize(unsigned int, std::vector<RDKit::Snapshot, std::allocator<RDKit::Snapshot> >*, unsigned int, double, double) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/ForceField/../../rdkit.libs/libRDKitForceField-7f2410aa.so.1
+ 3# 0x000072A348A83985 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/ForceField/rdForceField.so
+ 4# boost::python::objects::function::call(_object*, _object*) const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 5# 0x000072A57F0DA378 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 6# boost::python::detail::exception_handler::operator()(boost::function_n<void> const&) const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 7# 0x000072A343EC42C3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdSLNParse.so
+ 8# 0x000072A343584CC3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdDepictor.so
+ 9# 0x000072A343603AB3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdChemReactions.so
+10# 0x000072A343603B03 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdChemReactions.so
+11# 0x000072A34807F243 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdMolChemicalFeatures.so
+12# 0x000072A343B2A223 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdmolfiles.so
+13# 0x000072A343B2A273 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdmolfiles.so
+14# 0x000072A5D38D3CE3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdCIPLabeler.so
+15# 0x000072A348EC9713 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+16# 0x000072A348E479AF in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+17# 0x000072A348E4798F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+18# 0x000072A348E4796F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+19# 0x000072A348E4794F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+20# 0x000072A348E4792F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+21# 0x000072A349432A53 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+22# 0x000072A349432AA3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+23# 0x000072A349432AF3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+24# 0x000072A349432B43 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+25# boost::python::handle_exception_impl(boost::function_n<void>) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+26# 0x000072A57F0D73F2 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+27# _PyObject_MakeTpCall in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+28# _PyEval_EvalFrameDefault in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+29# PyEval_EvalCode in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+30# 0x000000000069FA3E in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+31# 0x000000000058DAAE in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+32# PyObject_Vectorcall in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+33# _PyEval_EvalFrameDefault in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+34# 0x00000000006C0AFF in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+35# Py_RunMain in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+36# Py_BytesMain in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+37# 0x000072A6A0A2A1CA in /lib/x86_64-linux-gnu/libc.so.6
+38# __libc_start_main in /lib/x86_64-linux-gnu/libc.so.6
+39# 0x000000000067ECD2 in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+----------
+****
+
+[01:21:31] 
+
+****
+Invariant Violation
+bad direction in linearSearch
+Violation occurred on line 268 in file /project/build/temp.linux-x86_64-cpython-313/rdkit/Code/Numerics/Optimizer/BFGSOpt.h
+Failed Expression: status >= 0
+----------
+Stacktrace:
+ 0# Invar::Invariant::toString[abi:cxx11]() const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libRDKitRDGeneral-73eadc7e.so.1
+ 1# Invar::operator<<(std::ostream&, Invar::Invariant const&) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libRDKitRDGeneral-73eadc7e.so.1
+ 2# ForceFields::ForceField::minimize(unsigned int, std::vector<RDKit::Snapshot, std::allocator<RDKit::Snapshot> >*, unsigned int, double, double) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/ForceField/../../rdkit.libs/libRDKitForceField-7f2410aa.so.1
+ 3# 0x000072A348A83985 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/ForceField/rdForceField.so
+ 4# boost::python::objects::function::call(_object*, _object*) const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 5# 0x000072A57F0DA378 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 6# boost::python::detail::exception_handler::operator()(boost::function_n<void> const&) const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 7# 0x000072A343EC42C3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdSLNParse.so
+ 8# 0x000072A343584CC3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdDepictor.so
+ 9# 0x000072A343603AB3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdChemReactions.so
+10# 0x000072A343603B03 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdChemReactions.so
+11# 0x000072A34807F243 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdMolChemicalFeatures.so
+12# 0x000072A343B2A223 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdmolfiles.so
+13# 0x000072A343B2A273 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdmolfiles.so
+14# 0x000072A5D38D3CE3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdCIPLabeler.so
+15# 0x000072A348EC9713 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+16# 0x000072A348E479AF in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+17# 0x000072A348E4798F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+18# 0x000072A348E4796F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+19# 0x000072A348E4794F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+20# 0x000072A348E4792F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+21# 0x000072A349432A53 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+22# 0x000072A349432AA3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+23# 0x000072A349432AF3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+24# 0x000072A349432B43 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+25# boost::python::handle_exception_impl(boost::function_n<void>) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+26# 0x000072A57F0D73F2 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+27# _PyObject_MakeTpCall in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+28# _PyEval_EvalFrameDefault in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+29# PyEval_EvalCode in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+30# 0x000000000069FA3E in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+31# 0x000000000058DAAE in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+32# PyObject_Vectorcall in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+33# _PyEval_EvalFrameDefault in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+34# 0x00000000006C0AFF in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+35# Py_RunMain in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+36# Py_BytesMain in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+37# 0x000072A6A0A2A1CA in /lib/x86_64-linux-gnu/libc.so.6
+38# __libc_start_main in /lib/x86_64-linux-gnu/libc.so.6
+39# 0x000000000067ECD2 in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+----------
+****
+
+250 molecules
+[01:21:53] UFFTYPER: Unrecognized atom type: Se2+2 (0)
+[01:21:53] UFFTYPER: Unrecognized atom type: Se2+2 (0)
+300 molecules
+350 molecules
+[01:22:29] 
+
+****
+Invariant Violation
+bad direction in linearSearch
+Violation occurred on line 268 in file /project/build/temp.linux-x86_64-cpython-313/rdkit/Code/Numerics/Optimizer/BFGSOpt.h
+Failed Expression: status >= 0
+----------
+Stacktrace:
+ 0# Invar::Invariant::toString[abi:cxx11]() const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libRDKitRDGeneral-73eadc7e.so.1
+ 1# Invar::operator<<(std::ostream&, Invar::Invariant const&) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libRDKitRDGeneral-73eadc7e.so.1
+ 2# ForceFields::ForceField::minimize(unsigned int, std::vector<RDKit::Snapshot, std::allocator<RDKit::Snapshot> >*, unsigned int, double, double) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/ForceField/../../rdkit.libs/libRDKitForceField-7f2410aa.so.1
+ 3# 0x000072A348A83985 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/ForceField/rdForceField.so
+ 4# boost::python::objects::function::call(_object*, _object*) const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 5# 0x000072A57F0DA378 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 6# boost::python::detail::exception_handler::operator()(boost::function_n<void> const&) const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 7# 0x000072A343EC42C3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdSLNParse.so
+ 8# 0x000072A343584CC3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdDepictor.so
+ 9# 0x000072A343603AB3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdChemReactions.so
+10# 0x000072A343603B03 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdChemReactions.so
+11# 0x000072A34807F243 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdMolChemicalFeatures.so
+12# 0x000072A343B2A223 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdmolfiles.so
+13# 0x000072A343B2A273 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdmolfiles.so
+14# 0x000072A5D38D3CE3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdCIPLabeler.so
+15# 0x000072A348EC9713 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+16# 0x000072A348E479AF in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+17# 0x000072A348E4798F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+18# 0x000072A348E4796F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+19# 0x000072A348E4794F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+20# 0x000072A348E4792F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+21# 0x000072A349432A53 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+22# 0x000072A349432AA3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+23# 0x000072A349432AF3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+24# 0x000072A349432B43 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+25# boost::python::handle_exception_impl(boost::function_n<void>) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+26# 0x000072A57F0D73F2 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+27# _PyObject_MakeTpCall in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+28# _PyEval_EvalFrameDefault in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+29# PyEval_EvalCode in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+30# 0x000000000069FA3E in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+31# 0x000000000058DAAE in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+32# PyObject_Vectorcall in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+33# _PyEval_EvalFrameDefault in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+34# 0x00000000006C0AFF in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+35# Py_RunMain in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+36# Py_BytesMain in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+37# 0x000072A6A0A2A1CA in /lib/x86_64-linux-gnu/libc.so.6
+38# __libc_start_main in /lib/x86_64-linux-gnu/libc.so.6
+39# 0x000000000067ECD2 in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+----------
+****
+
+400 molecules
+450 molecules
+500 molecules
+[01:23:45] 
+
+****
+Invariant Violation
+bad direction in linearSearch
+Violation occurred on line 268 in file /project/build/temp.linux-x86_64-cpython-313/rdkit/Code/Numerics/Optimizer/BFGSOpt.h
+Failed Expression: status >= 0
+----------
+Stacktrace:
+ 0# Invar::Invariant::toString[abi:cxx11]() const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libRDKitRDGeneral-73eadc7e.so.1
+ 1# Invar::operator<<(std::ostream&, Invar::Invariant const&) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libRDKitRDGeneral-73eadc7e.so.1
+ 2# ForceFields::ForceField::minimize(unsigned int, std::vector<RDKit::Snapshot, std::allocator<RDKit::Snapshot> >*, unsigned int, double, double) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/ForceField/../../rdkit.libs/libRDKitForceField-7f2410aa.so.1
+ 3# 0x000072A348A83985 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/ForceField/rdForceField.so
+ 4# boost::python::objects::function::call(_object*, _object*) const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 5# 0x000072A57F0DA378 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 6# boost::python::detail::exception_handler::operator()(boost::function_n<void> const&) const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 7# 0x000072A343EC42C3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdSLNParse.so
+ 8# 0x000072A343584CC3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdDepictor.so
+ 9# 0x000072A343603AB3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdChemReactions.so
+10# 0x000072A343603B03 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdChemReactions.so
+11# 0x000072A34807F243 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdMolChemicalFeatures.so
+12# 0x000072A343B2A223 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdmolfiles.so
+13# 0x000072A343B2A273 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdmolfiles.so
+14# 0x000072A5D38D3CE3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdCIPLabeler.so
+15# 0x000072A348EC9713 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+16# 0x000072A348E479AF in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+17# 0x000072A348E4798F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+18# 0x000072A348E4796F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+19# 0x000072A348E4794F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+20# 0x000072A348E4792F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+21# 0x000072A349432A53 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+22# 0x000072A349432AA3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+23# 0x000072A349432AF3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+24# 0x000072A349432B43 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+25# boost::python::handle_exception_impl(boost::function_n<void>) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+26# 0x000072A57F0D73F2 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+27# _PyObject_MakeTpCall in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+28# _PyEval_EvalFrameDefault in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+29# PyEval_EvalCode in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+30# 0x000000000069FA3E in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+31# 0x000000000058DAAE in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+32# PyObject_Vectorcall in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+33# _PyEval_EvalFrameDefault in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+34# 0x00000000006C0AFF in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+35# Py_RunMain in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+36# Py_BytesMain in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+37# 0x000072A6A0A2A1CA in /lib/x86_64-linux-gnu/libc.so.6
+38# __libc_start_main in /lib/x86_64-linux-gnu/libc.so.6
+39# 0x000000000067ECD2 in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+----------
+****
+
+550 molecules
+[01:24:30] UFFTYPER: Warning: hybridization set to SP3 for atom 2
+[01:24:30] UFFTYPER: Warning: hybridization set to SP3 for atom 2
+[01:24:36] 
+
+****
+Invariant Violation
+bad direction in linearSearch
+Violation occurred on line 268 in file /project/build/temp.linux-x86_64-cpython-313/rdkit/Code/Numerics/Optimizer/BFGSOpt.h
+Failed Expression: status >= 0
+----------
+Stacktrace:
+ 0# Invar::Invariant::toString[abi:cxx11]() const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libRDKitRDGeneral-73eadc7e.so.1
+ 1# Invar::operator<<(std::ostream&, Invar::Invariant const&) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libRDKitRDGeneral-73eadc7e.so.1
+ 2# ForceFields::ForceField::minimize(unsigned int, std::vector<RDKit::Snapshot, std::allocator<RDKit::Snapshot> >*, unsigned int, double, double) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/ForceField/../../rdkit.libs/libRDKitForceField-7f2410aa.so.1
+ 3# 0x000072A348A83985 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/ForceField/rdForceField.so
+ 4# boost::python::objects::function::call(_object*, _object*) const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 5# 0x000072A57F0DA378 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 6# boost::python::detail::exception_handler::operator()(boost::function_n<void> const&) const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 7# 0x000072A343EC42C3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdSLNParse.so
+ 8# 0x000072A343584CC3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdDepictor.so
+ 9# 0x000072A343603AB3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdChemReactions.so
+10# 0x000072A343603B03 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdChemReactions.so
+11# 0x000072A34807F243 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdMolChemicalFeatures.so
+12# 0x000072A343B2A223 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdmolfiles.so
+13# 0x000072A343B2A273 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdmolfiles.so
+14# 0x000072A5D38D3CE3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdCIPLabeler.so
+15# 0x000072A348EC9713 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+16# 0x000072A348E479AF in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+17# 0x000072A348E4798F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+18# 0x000072A348E4796F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+19# 0x000072A348E4794F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+20# 0x000072A348E4792F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+21# 0x000072A349432A53 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+22# 0x000072A349432AA3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+23# 0x000072A349432AF3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+24# 0x000072A349432B43 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+25# boost::python::handle_exception_impl(boost::function_n<void>) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+26# 0x000072A57F0D73F2 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+27# _PyObject_MakeTpCall in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+28# _PyEval_EvalFrameDefault in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+29# PyEval_EvalCode in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+30# 0x000000000069FA3E in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+31# 0x000000000058DAAE in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+32# PyObject_Vectorcall in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+33# _PyEval_EvalFrameDefault in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+34# 0x00000000006C0AFF in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+35# Py_RunMain in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+36# Py_BytesMain in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+37# 0x000072A6A0A2A1CA in /lib/x86_64-linux-gnu/libc.so.6
+38# __libc_start_main in /lib/x86_64-linux-gnu/libc.so.6
+39# 0x000000000067ECD2 in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+----------
+****
+
+600 molecules
+[01:24:53] 
+
+****
+Invariant Violation
+bad direction in linearSearch
+Violation occurred on line 268 in file /project/build/temp.linux-x86_64-cpython-313/rdkit/Code/Numerics/Optimizer/BFGSOpt.h
+Failed Expression: status >= 0
+----------
+Stacktrace:
+ 0# Invar::Invariant::toString[abi:cxx11]() const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libRDKitRDGeneral-73eadc7e.so.1
+ 1# Invar::operator<<(std::ostream&, Invar::Invariant const&) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libRDKitRDGeneral-73eadc7e.so.1
+ 2# ForceFields::ForceField::minimize(unsigned int, std::vector<RDKit::Snapshot, std::allocator<RDKit::Snapshot> >*, unsigned int, double, double) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/ForceField/../../rdkit.libs/libRDKitForceField-7f2410aa.so.1
+ 3# 0x000072A348A83985 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/ForceField/rdForceField.so
+ 4# boost::python::objects::function::call(_object*, _object*) const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 5# 0x000072A57F0DA378 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 6# boost::python::detail::exception_handler::operator()(boost::function_n<void> const&) const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 7# 0x000072A343EC42C3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdSLNParse.so
+ 8# 0x000072A343584CC3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdDepictor.so
+ 9# 0x000072A343603AB3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdChemReactions.so
+10# 0x000072A343603B03 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdChemReactions.so
+11# 0x000072A34807F243 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdMolChemicalFeatures.so
+12# 0x000072A343B2A223 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdmolfiles.so
+13# 0x000072A343B2A273 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdmolfiles.so
+14# 0x000072A5D38D3CE3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdCIPLabeler.so
+15# 0x000072A348EC9713 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+16# 0x000072A348E479AF in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+17# 0x000072A348E4798F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+18# 0x000072A348E4796F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+19# 0x000072A348E4794F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+20# 0x000072A348E4792F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+21# 0x000072A349432A53 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+22# 0x000072A349432AA3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+23# 0x000072A349432AF3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+24# 0x000072A349432B43 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+25# boost::python::handle_exception_impl(boost::function_n<void>) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+26# 0x000072A57F0D73F2 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+27# _PyObject_MakeTpCall in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+28# _PyEval_EvalFrameDefault in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+29# PyEval_EvalCode in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+30# 0x000000000069FA3E in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+31# 0x000000000058DAAE in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+32# PyObject_Vectorcall in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+33# _PyEval_EvalFrameDefault in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+34# 0x00000000006C0AFF in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+35# Py_RunMain in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+36# Py_BytesMain in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+37# 0x000072A6A0A2A1CA in /lib/x86_64-linux-gnu/libc.so.6
+38# __libc_start_main in /lib/x86_64-linux-gnu/libc.so.6
+39# 0x000000000067ECD2 in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+----------
+****
+
+650 molecules
+[01:25:17] 
+
+****
+Invariant Violation
+bad direction in linearSearch
+Violation occurred on line 268 in file /project/build/temp.linux-x86_64-cpython-313/rdkit/Code/Numerics/Optimizer/BFGSOpt.h
+Failed Expression: status >= 0
+----------
+Stacktrace:
+ 0# Invar::Invariant::toString[abi:cxx11]() const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libRDKitRDGeneral-73eadc7e.so.1
+ 1# Invar::operator<<(std::ostream&, Invar::Invariant const&) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libRDKitRDGeneral-73eadc7e.so.1
+ 2# ForceFields::ForceField::minimize(unsigned int, std::vector<RDKit::Snapshot, std::allocator<RDKit::Snapshot> >*, unsigned int, double, double) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/ForceField/../../rdkit.libs/libRDKitForceField-7f2410aa.so.1
+ 3# 0x000072A348A83985 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/ForceField/rdForceField.so
+ 4# boost::python::objects::function::call(_object*, _object*) const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 5# 0x000072A57F0DA378 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 6# boost::python::detail::exception_handler::operator()(boost::function_n<void> const&) const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 7# 0x000072A343EC42C3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdSLNParse.so
+ 8# 0x000072A343584CC3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdDepictor.so
+ 9# 0x000072A343603AB3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdChemReactions.so
+10# 0x000072A343603B03 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdChemReactions.so
+11# 0x000072A34807F243 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdMolChemicalFeatures.so
+12# 0x000072A343B2A223 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdmolfiles.so
+13# 0x000072A343B2A273 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdmolfiles.so
+14# 0x000072A5D38D3CE3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdCIPLabeler.so
+15# 0x000072A348EC9713 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+16# 0x000072A348E479AF in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+17# 0x000072A348E4798F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+18# 0x000072A348E4796F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+19# 0x000072A348E4794F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+20# 0x000072A348E4792F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+21# 0x000072A349432A53 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+22# 0x000072A349432AA3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+23# 0x000072A349432AF3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+24# 0x000072A349432B43 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+25# boost::python::handle_exception_impl(boost::function_n<void>) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+26# 0x000072A57F0D73F2 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+27# _PyObject_MakeTpCall in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+28# _PyEval_EvalFrameDefault in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+29# PyEval_EvalCode in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+30# 0x000000000069FA3E in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+31# 0x000000000058DAAE in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+32# PyObject_Vectorcall in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+33# _PyEval_EvalFrameDefault in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+34# 0x00000000006C0AFF in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+35# Py_RunMain in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+36# Py_BytesMain in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+37# 0x000072A6A0A2A1CA in /lib/x86_64-linux-gnu/libc.so.6
+38# __libc_start_main in /lib/x86_64-linux-gnu/libc.so.6
+39# 0x000000000067ECD2 in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+----------
+****
+
+[01:25:17] 
+
+****
+Invariant Violation
+bad direction in linearSearch
+Violation occurred on line 268 in file /project/build/temp.linux-x86_64-cpython-313/rdkit/Code/Numerics/Optimizer/BFGSOpt.h
+Failed Expression: status >= 0
+----------
+Stacktrace:
+ 0# Invar::Invariant::toString[abi:cxx11]() const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libRDKitRDGeneral-73eadc7e.so.1
+ 1# Invar::operator<<(std::ostream&, Invar::Invariant const&) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libRDKitRDGeneral-73eadc7e.so.1
+ 2# ForceFields::ForceField::minimize(unsigned int, std::vector<RDKit::Snapshot, std::allocator<RDKit::Snapshot> >*, unsigned int, double, double) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/ForceField/../../rdkit.libs/libRDKitForceField-7f2410aa.so.1
+ 3# 0x000072A348A83985 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/ForceField/rdForceField.so
+ 4# boost::python::objects::function::call(_object*, _object*) const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 5# 0x000072A57F0DA378 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 6# boost::python::detail::exception_handler::operator()(boost::function_n<void> const&) const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 7# 0x000072A343EC42C3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdSLNParse.so
+ 8# 0x000072A343584CC3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdDepictor.so
+ 9# 0x000072A343603AB3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdChemReactions.so
+10# 0x000072A343603B03 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdChemReactions.so
+11# 0x000072A34807F243 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdMolChemicalFeatures.so
+12# 0x000072A343B2A223 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdmolfiles.so
+13# 0x000072A343B2A273 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdmolfiles.so
+14# 0x000072A5D38D3CE3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdCIPLabeler.so
+15# 0x000072A348EC9713 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+16# 0x000072A348E479AF in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+17# 0x000072A348E4798F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+18# 0x000072A348E4796F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+19# 0x000072A348E4794F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+20# 0x000072A348E4792F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+21# 0x000072A349432A53 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+22# 0x000072A349432AA3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+23# 0x000072A349432AF3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+24# 0x000072A349432B43 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+25# boost::python::handle_exception_impl(boost::function_n<void>) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+26# 0x000072A57F0D73F2 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+27# _PyObject_MakeTpCall in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+28# _PyEval_EvalFrameDefault in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+29# PyEval_EvalCode in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+30# 0x000000000069FA3E in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+31# 0x000000000058DAAE in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+32# PyObject_Vectorcall in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+33# _PyEval_EvalFrameDefault in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+34# 0x00000000006C0AFF in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+35# Py_RunMain in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+36# Py_BytesMain in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+37# 0x000072A6A0A2A1CA in /lib/x86_64-linux-gnu/libc.so.6
+38# __libc_start_main in /lib/x86_64-linux-gnu/libc.so.6
+39# 0x000000000067ECD2 in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+----------
+****
+
+[01:25:17] 
+
+****
+Invariant Violation
+bad direction in linearSearch
+Violation occurred on line 268 in file /project/build/temp.linux-x86_64-cpython-313/rdkit/Code/Numerics/Optimizer/BFGSOpt.h
+Failed Expression: status >= 0
+----------
+Stacktrace:
+ 0# Invar::Invariant::toString[abi:cxx11]() const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libRDKitRDGeneral-73eadc7e.so.1
+ 1# Invar::operator<<(std::ostream&, Invar::Invariant const&) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libRDKitRDGeneral-73eadc7e.so.1
+ 2# ForceFields::ForceField::minimize(unsigned int, std::vector<RDKit::Snapshot, std::allocator<RDKit::Snapshot> >*, unsigned int, double, double) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/ForceField/../../rdkit.libs/libRDKitForceField-7f2410aa.so.1
+ 3# 0x000072A348A83985 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/ForceField/rdForceField.so
+ 4# boost::python::objects::function::call(_object*, _object*) const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 5# 0x000072A57F0DA378 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 6# boost::python::detail::exception_handler::operator()(boost::function_n<void> const&) const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 7# 0x000072A343EC42C3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdSLNParse.so
+ 8# 0x000072A343584CC3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdDepictor.so
+ 9# 0x000072A343603AB3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdChemReactions.so
+10# 0x000072A343603B03 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdChemReactions.so
+11# 0x000072A34807F243 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdMolChemicalFeatures.so
+12# 0x000072A343B2A223 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdmolfiles.so
+13# 0x000072A343B2A273 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdmolfiles.so
+14# 0x000072A5D38D3CE3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdCIPLabeler.so
+15# 0x000072A348EC9713 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+16# 0x000072A348E479AF in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+17# 0x000072A348E4798F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+18# 0x000072A348E4796F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+19# 0x000072A348E4794F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+20# 0x000072A348E4792F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+21# 0x000072A349432A53 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+22# 0x000072A349432AA3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+23# 0x000072A349432AF3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+24# 0x000072A349432B43 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+25# boost::python::handle_exception_impl(boost::function_n<void>) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+26# 0x000072A57F0D73F2 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+27# _PyObject_MakeTpCall in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+28# _PyEval_EvalFrameDefault in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+29# PyEval_EvalCode in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+30# 0x000000000069FA3E in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+31# 0x000000000058DAAE in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+32# PyObject_Vectorcall in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+33# _PyEval_EvalFrameDefault in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+34# 0x00000000006C0AFF in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+35# Py_RunMain in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+36# Py_BytesMain in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+37# 0x000072A6A0A2A1CA in /lib/x86_64-linux-gnu/libc.so.6
+38# __libc_start_main in /lib/x86_64-linux-gnu/libc.so.6
+39# 0x000000000067ECD2 in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+----------
+****
+
+700 molecules
+[01:25:50] 
+
+****
+Invariant Violation
+bad direction in linearSearch
+Violation occurred on line 268 in file /project/build/temp.linux-x86_64-cpython-313/rdkit/Code/Numerics/Optimizer/BFGSOpt.h
+Failed Expression: status >= 0
+----------
+Stacktrace:
+ 0# Invar::Invariant::toString[abi:cxx11]() const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libRDKitRDGeneral-73eadc7e.so.1
+ 1# Invar::operator<<(std::ostream&, Invar::Invariant const&) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libRDKitRDGeneral-73eadc7e.so.1
+ 2# ForceFields::ForceField::minimize(unsigned int, std::vector<RDKit::Snapshot, std::allocator<RDKit::Snapshot> >*, unsigned int, double, double) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/ForceField/../../rdkit.libs/libRDKitForceField-7f2410aa.so.1
+ 3# 0x000072A348A83985 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/ForceField/rdForceField.so
+ 4# boost::python::objects::function::call(_object*, _object*) const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 5# 0x000072A57F0DA378 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 6# boost::python::detail::exception_handler::operator()(boost::function_n<void> const&) const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 7# 0x000072A343EC42C3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdSLNParse.so
+ 8# 0x000072A343584CC3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdDepictor.so
+ 9# 0x000072A343603AB3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdChemReactions.so
+10# 0x000072A343603B03 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdChemReactions.so
+11# 0x000072A34807F243 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdMolChemicalFeatures.so
+12# 0x000072A343B2A223 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdmolfiles.so
+13# 0x000072A343B2A273 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdmolfiles.so
+14# 0x000072A5D38D3CE3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdCIPLabeler.so
+15# 0x000072A348EC9713 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+16# 0x000072A348E479AF in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+17# 0x000072A348E4798F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+18# 0x000072A348E4796F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+19# 0x000072A348E4794F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+20# 0x000072A348E4792F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+21# 0x000072A349432A53 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+22# 0x000072A349432AA3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+23# 0x000072A349432AF3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+24# 0x000072A349432B43 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+25# boost::python::handle_exception_impl(boost::function_n<void>) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+26# 0x000072A57F0D73F2 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+27# _PyObject_MakeTpCall in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+28# _PyEval_EvalFrameDefault in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+29# PyEval_EvalCode in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+30# 0x000000000069FA3E in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+31# 0x000000000058DAAE in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+32# PyObject_Vectorcall in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+33# _PyEval_EvalFrameDefault in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+34# 0x00000000006C0AFF in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+35# Py_RunMain in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+36# Py_BytesMain in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+37# 0x000072A6A0A2A1CA in /lib/x86_64-linux-gnu/libc.so.6
+38# __libc_start_main in /lib/x86_64-linux-gnu/libc.so.6
+39# 0x000000000067ECD2 in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+----------
+****
+
+[01:25:56] 
+
+****
+Invariant Violation
+bad direction in linearSearch
+Violation occurred on line 268 in file /project/build/temp.linux-x86_64-cpython-313/rdkit/Code/Numerics/Optimizer/BFGSOpt.h
+Failed Expression: status >= 0
+----------
+Stacktrace:
+ 0# Invar::Invariant::toString[abi:cxx11]() const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libRDKitRDGeneral-73eadc7e.so.1
+ 1# Invar::operator<<(std::ostream&, Invar::Invariant const&) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libRDKitRDGeneral-73eadc7e.so.1
+ 2# ForceFields::ForceField::minimize(unsigned int, std::vector<RDKit::Snapshot, std::allocator<RDKit::Snapshot> >*, unsigned int, double, double) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/ForceField/../../rdkit.libs/libRDKitForceField-7f2410aa.so.1
+ 3# 0x000072A348A83985 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/ForceField/rdForceField.so
+ 4# boost::python::objects::function::call(_object*, _object*) const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 5# 0x000072A57F0DA378 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 6# boost::python::detail::exception_handler::operator()(boost::function_n<void> const&) const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 7# 0x000072A343EC42C3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdSLNParse.so
+ 8# 0x000072A343584CC3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdDepictor.so
+ 9# 0x000072A343603AB3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdChemReactions.so
+10# 0x000072A343603B03 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdChemReactions.so
+11# 0x000072A34807F243 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdMolChemicalFeatures.so
+12# 0x000072A343B2A223 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdmolfiles.so
+13# 0x000072A343B2A273 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdmolfiles.so
+14# 0x000072A5D38D3CE3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdCIPLabeler.so
+15# 0x000072A348EC9713 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+16# 0x000072A348E479AF in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+17# 0x000072A348E4798F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+18# 0x000072A348E4796F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+19# 0x000072A348E4794F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+20# 0x000072A348E4792F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+21# 0x000072A349432A53 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+22# 0x000072A349432AA3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+23# 0x000072A349432AF3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+24# 0x000072A349432B43 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+25# boost::python::handle_exception_impl(boost::function_n<void>) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+26# 0x000072A57F0D73F2 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+27# _PyObject_MakeTpCall in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+28# _PyEval_EvalFrameDefault in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+29# PyEval_EvalCode in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+30# 0x000000000069FA3E in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+31# 0x000000000058DAAE in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+32# PyObject_Vectorcall in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+33# _PyEval_EvalFrameDefault in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+34# 0x00000000006C0AFF in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+35# Py_RunMain in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+36# Py_BytesMain in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+37# 0x000072A6A0A2A1CA in /lib/x86_64-linux-gnu/libc.so.6
+38# __libc_start_main in /lib/x86_64-linux-gnu/libc.so.6
+39# 0x000000000067ECD2 in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+----------
+****
+
+750 molecules
+[01:25:57] UFFTYPER: Unrecognized atom type: Zn+2 (0)
+[01:25:57] UFFTYPER: Unrecognized atom type: Zn+2 (0)
+[01:26:03] 
+
+****
+Invariant Violation
+bad direction in linearSearch
+Violation occurred on line 268 in file /project/build/temp.linux-x86_64-cpython-313/rdkit/Code/Numerics/Optimizer/BFGSOpt.h
+Failed Expression: status >= 0
+----------
+Stacktrace:
+ 0# Invar::Invariant::toString[abi:cxx11]() const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libRDKitRDGeneral-73eadc7e.so.1
+ 1# Invar::operator<<(std::ostream&, Invar::Invariant const&) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libRDKitRDGeneral-73eadc7e.so.1
+ 2# ForceFields::ForceField::minimize(unsigned int, std::vector<RDKit::Snapshot, std::allocator<RDKit::Snapshot> >*, unsigned int, double, double) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/ForceField/../../rdkit.libs/libRDKitForceField-7f2410aa.so.1
+ 3# 0x000072A348A83985 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/ForceField/rdForceField.so
+ 4# boost::python::objects::function::call(_object*, _object*) const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 5# 0x000072A57F0DA378 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 6# boost::python::detail::exception_handler::operator()(boost::function_n<void> const&) const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 7# 0x000072A343EC42C3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdSLNParse.so
+ 8# 0x000072A343584CC3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdDepictor.so
+ 9# 0x000072A343603AB3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdChemReactions.so
+10# 0x000072A343603B03 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdChemReactions.so
+11# 0x000072A34807F243 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdMolChemicalFeatures.so
+12# 0x000072A343B2A223 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdmolfiles.so
+13# 0x000072A343B2A273 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdmolfiles.so
+14# 0x000072A5D38D3CE3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdCIPLabeler.so
+15# 0x000072A348EC9713 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+16# 0x000072A348E479AF in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+17# 0x000072A348E4798F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+18# 0x000072A348E4796F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+19# 0x000072A348E4794F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+20# 0x000072A348E4792F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+21# 0x000072A349432A53 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+22# 0x000072A349432AA3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+23# 0x000072A349432AF3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+24# 0x000072A349432B43 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+25# boost::python::handle_exception_impl(boost::function_n<void>) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+26# 0x000072A57F0D73F2 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+27# _PyObject_MakeTpCall in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+28# _PyEval_EvalFrameDefault in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+29# PyEval_EvalCode in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+30# 0x000000000069FA3E in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+31# 0x000000000058DAAE in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+32# PyObject_Vectorcall in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+33# _PyEval_EvalFrameDefault in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+34# 0x00000000006C0AFF in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+35# Py_RunMain in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+36# Py_BytesMain in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+37# 0x000072A6A0A2A1CA in /lib/x86_64-linux-gnu/libc.so.6
+38# __libc_start_main in /lib/x86_64-linux-gnu/libc.so.6
+39# 0x000000000067ECD2 in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+----------
+****
+
+[01:26:18] 
+
+****
+Invariant Violation
+bad direction in linearSearch
+Violation occurred on line 268 in file /project/build/temp.linux-x86_64-cpython-313/rdkit/Code/Numerics/Optimizer/BFGSOpt.h
+Failed Expression: status >= 0
+----------
+Stacktrace:
+ 0# Invar::Invariant::toString[abi:cxx11]() const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libRDKitRDGeneral-73eadc7e.so.1
+ 1# Invar::operator<<(std::ostream&, Invar::Invariant const&) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libRDKitRDGeneral-73eadc7e.so.1
+ 2# ForceFields::ForceField::minimize(unsigned int, std::vector<RDKit::Snapshot, std::allocator<RDKit::Snapshot> >*, unsigned int, double, double) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/ForceField/../../rdkit.libs/libRDKitForceField-7f2410aa.so.1
+ 3# 0x000072A348A83985 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/ForceField/rdForceField.so
+ 4# boost::python::objects::function::call(_object*, _object*) const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 5# 0x000072A57F0DA378 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 6# boost::python::detail::exception_handler::operator()(boost::function_n<void> const&) const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 7# 0x000072A343EC42C3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdSLNParse.so
+ 8# 0x000072A343584CC3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdDepictor.so
+ 9# 0x000072A343603AB3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdChemReactions.so
+10# 0x000072A343603B03 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdChemReactions.so
+11# 0x000072A34807F243 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdMolChemicalFeatures.so
+12# 0x000072A343B2A223 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdmolfiles.so
+13# 0x000072A343B2A273 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdmolfiles.so
+14# 0x000072A5D38D3CE3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdCIPLabeler.so
+15# 0x000072A348EC9713 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+16# 0x000072A348E479AF in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+17# 0x000072A348E4798F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+18# 0x000072A348E4796F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+19# 0x000072A348E4794F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+20# 0x000072A348E4792F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+21# 0x000072A349432A53 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+22# 0x000072A349432AA3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+23# 0x000072A349432AF3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+24# 0x000072A349432B43 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+25# boost::python::handle_exception_impl(boost::function_n<void>) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+26# 0x000072A57F0D73F2 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+27# _PyObject_MakeTpCall in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+28# _PyEval_EvalFrameDefault in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+29# PyEval_EvalCode in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+30# 0x000000000069FA3E in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+31# 0x000000000058DAAE in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+32# PyObject_Vectorcall in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+33# _PyEval_EvalFrameDefault in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+34# 0x00000000006C0AFF in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+35# Py_RunMain in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+36# Py_BytesMain in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+37# 0x000072A6A0A2A1CA in /lib/x86_64-linux-gnu/libc.so.6
+38# __libc_start_main in /lib/x86_64-linux-gnu/libc.so.6
+39# 0x000000000067ECD2 in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+----------
+****
+
+800 molecules
+850 molecules
+[01:26:48] 
+
+****
+Invariant Violation
+bad direction in linearSearch
+Violation occurred on line 268 in file /project/build/temp.linux-x86_64-cpython-313/rdkit/Code/Numerics/Optimizer/BFGSOpt.h
+Failed Expression: status >= 0
+----------
+Stacktrace:
+ 0# Invar::Invariant::toString[abi:cxx11]() const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libRDKitRDGeneral-73eadc7e.so.1
+ 1# Invar::operator<<(std::ostream&, Invar::Invariant const&) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libRDKitRDGeneral-73eadc7e.so.1
+ 2# ForceFields::ForceField::minimize(unsigned int, std::vector<RDKit::Snapshot, std::allocator<RDKit::Snapshot> >*, unsigned int, double, double) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/ForceField/../../rdkit.libs/libRDKitForceField-7f2410aa.so.1
+ 3# 0x000072A348A83985 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/ForceField/rdForceField.so
+ 4# boost::python::objects::function::call(_object*, _object*) const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 5# 0x000072A57F0DA378 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 6# boost::python::detail::exception_handler::operator()(boost::function_n<void> const&) const in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+ 7# 0x000072A343EC42C3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdSLNParse.so
+ 8# 0x000072A343584CC3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdDepictor.so
+ 9# 0x000072A343603AB3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdChemReactions.so
+10# 0x000072A343603B03 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdChemReactions.so
+11# 0x000072A34807F243 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdMolChemicalFeatures.so
+12# 0x000072A343B2A223 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdmolfiles.so
+13# 0x000072A343B2A273 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdmolfiles.so
+14# 0x000072A5D38D3CE3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdCIPLabeler.so
+15# 0x000072A348EC9713 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+16# 0x000072A348E479AF in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+17# 0x000072A348E4798F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+18# 0x000072A348E4796F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+19# 0x000072A348E4794F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+20# 0x000072A348E4792F in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/Chem/rdchem.so
+21# 0x000072A349432A53 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+22# 0x000072A349432AA3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+23# 0x000072A349432AF3 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+24# 0x000072A349432B43 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/rdBase.so
+25# boost::python::handle_exception_impl(boost::function_n<void>) in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+26# 0x000072A57F0D73F2 in /home/user/Research/joshua/ai-for-science/.venv/lib/python3.13/site-packages/rdkit/../rdkit.libs/libboost_python313-d3b2bdd8.so.1.85.0
+27# _PyObject_MakeTpCall in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+28# _PyEval_EvalFrameDefault in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+29# PyEval_EvalCode in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+30# 0x000000000069FA3E in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+31# 0x000000000058DAAE in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+32# PyObject_Vectorcall in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+33# _PyEval_EvalFrameDefault in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+34# 0x00000000006C0AFF in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+35# Py_RunMain in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+36# Py_BytesMain in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+37# 0x000072A6A0A2A1CA in /lib/x86_64-linux-gnu/libc.so.6
+38# __libc_start_main in /lib/x86_64-linux-gnu/libc.so.6
+39# 0x000000000067ECD2 in /home/user/Research/joshua/ai-for-science/.venv/bin/python
+----------
+****
+
+900 molecules
+950 molecules
+                 n  rmsd_heavy_median  rmsd_heavy_mean  rmsd_all_median  connectivity_ok_frac  bond_outlier_frac_mean  clash_free_frac  fragments_ok_frac  planarity_ok_frac  valid_all_frac  time_s_median  arom_subst_dev_median  dE_relax200_median  n_failed
+method                                                                                                                                                                                                                                                          
+dft_reference  957           0.000000         0.000000         0.000000              0.995820                0.003326         0.992685           0.998955           0.988506        0.972832            NaN               0.057430                 NaN         0
+etkdg          957           1.206327         1.321148         1.757466              0.947753                0.006033         0.957158           0.952978           0.994775        0.891327       0.004831               0.000069            0.552845         0
+etkdg_mmff     957           1.203196         1.310259         1.756200              0.956113                0.006927         0.957158           0.956113           0.987461        0.931034       0.010450               0.035210            0.367460         0
+gc3d_v1_p1     957           2.183131         2.298769         2.684178              0.096134                0.063164         0.328109           0.950888           0.288401        0.081505       0.139544               1.908638            3.579961         0
+gc3d_v2_full   957           1.405674         1.732162         1.955755              0.971787                0.006178         0.983281           0.992685           0.869383        0.844305       0.296407               0.178670            1.120650         0
+gc3d_v2_p1     957           2.154806         2.384667         2.661509              0.130617                0.053170         0.338558           0.992685           0.849530        0.102403       0.006557               0.033180            2.585102         0

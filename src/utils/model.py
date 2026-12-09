@@ -74,10 +74,29 @@ class LocalGeometryGNN(nn.Module):
         use_bond_types: bool = True,
         num_bond_types: int = 4,
         bond_embedding_dim: int = 8,
-        use_chirality: bool = True
+        use_chirality: bool = True,
+        use_torsion: bool = False,
+        distance_prior: bool = False,
+        distance_correction: str = "tanh",
+        torsion_bins: int = 0,
+        torsion_detach: bool = False,
+        uncertainty: bool = False,
+        norm: str = "batch"
     ):
         super().__init__()
         self.max_bonds = max_bonds
+        # F33: distance = r(A) + r(B) + learned correction, with a learnable
+        # per-element radius (initialised from covalent radii by init_radii).
+        # Symmetric in A/B by construction; rare elements start from the right
+        # size instead of having to be recovered from a diluted node embedding.
+        self.distance_prior = bool(distance_prior) and vocab_size is not None
+        # F36: "tanh" (old) bounds the correction to ±0.5 Å, but a saturated tanh has ~zero gradient, so
+        # rare contexts stuck at +0.5 Å never recover (e.g. azide N=N predicted 1.87 Å, true 1.15 Å).
+        # "linear": unbounded correction r(A) + r(B) + c.
+        self.distance_correction = distance_correction
+        if self.distance_prior:
+            self.radius = nn.Embedding(vocab_size, 1)
+            nn.init.constant_(self.radius.weight, 0.75)
         self.use_embeddings = vocab_size is not None
         self.use_bond_types = use_bond_types
         self.use_chirality = use_chirality
@@ -101,17 +120,23 @@ class LocalGeometryGNN(nn.Module):
         # --- GATv2 encoder ---
         self.gnn_layers = nn.ModuleList()
         self.batch_norms = nn.ModuleList()
+        # F37: "batch" (old) = BatchNorm after ReLU. A channel that never fires in training has running
+        # variance ≈ 0, so in eval an unusual input that fires it is multiplied by 1/sqrt(eps) ≈ 300 per
+        # layer (activations 1 → 10⁷ over 5 layers; root cause of F36). "layer" = LayerNorm per atom:
+        # no running statistics, same behaviour in training and eval. (Module list name kept.)
+        self.norm = norm
+        _Norm = nn.LayerNorm if norm == "layer" else nn.BatchNorm1d
 
         self.gnn_layers.append(
             GATv2Conv(encoder_input_dim, hidden_dim, heads=4, concat=False, edge_dim=edge_dim)
         )
-        self.batch_norms.append(nn.BatchNorm1d(hidden_dim))
+        self.batch_norms.append(_Norm(hidden_dim))
 
         for _ in range(self.depth - 1):
             self.gnn_layers.append(
                 GATv2Conv(hidden_dim, hidden_dim, heads=4, concat=False, edge_dim=edge_dim)
             )
-            self.batch_norms.append(nn.BatchNorm1d(hidden_dim))
+            self.batch_norms.append(_Norm(hidden_dim))
 
         # Projection for the first residual (encoder_input_dim → hidden_dim).
         # Subsequent layers are identity residuals (hidden_dim → hidden_dim).
@@ -125,7 +150,7 @@ class LocalGeometryGNN(nn.Module):
             nn.ReLU(),
             nn.Dropout(0.3),
             nn.Linear(hidden_dim, 1),
-            nn.Softplus()
+            nn.Identity() if self.distance_prior else nn.Softplus()
         )
 
         # --- Geometry heads ---
@@ -152,7 +177,36 @@ class LocalGeometryGNN(nn.Module):
         # capture atom-role differences.
         self.slot_decoder = nn.Linear(slot_dim, 2)
 
-    def forward(self, data):
+        # Uncertainty heads (optional): Laplace scale b (expected |error|) of the distance (Å) and of
+        # each slot's θ / Δφ (degrees). They read DETACHED features and are trained on detached
+        # residuals, so they cannot change the geometry predictions. Output kept in
+        # self.last_uncertainty after every forward pass.
+        self.uncertainty = bool(uncertainty)
+        if self.uncertainty:
+            self.unc_dist = nn.Sequential(nn.Linear(hidden_dim * 2, hidden_dim), nn.ReLU(), nn.Linear(hidden_dim, 1))
+            self.unc_slot = nn.Sequential(nn.Linear(slot_dim, slot_dim), nn.ReLU(), nn.Linear(slot_dim, 2))
+        self.last_uncertainty = None
+
+        # --- Torsion head (optional) ---
+        # Predicts the dihedral a0-A-B-b0 as a unit vector (cos τ, sin τ) so the
+        # output is periodic by construction (no 0°/360° seam).
+        # torsion_bins > 0: classify τ into K bins of 360/K degrees centred on
+        # −180 + k·360/K (so 180°, ±60°, 0° are centres). A distribution can express
+        # the several torsions a graph allows (anti / gauche±) instead of regressing
+        # to their average. Symmetrised in A/B. torsion_detach: the head reads
+        # detached embeddings, so it cannot change the geometry predictions.
+        self.use_torsion = use_torsion
+        self.torsion_bins = int(torsion_bins) if use_torsion else 0
+        self.torsion_detach = bool(torsion_detach)
+        if use_torsion:
+            self.torsion_head = nn.Sequential(
+                nn.Linear(hidden_dim * 2, hidden_dim),
+                nn.ReLU(),
+                nn.Dropout(0.3),
+                nn.Linear(hidden_dim, self.torsion_bins if self.torsion_bins else 2)
+            )
+
+    def forward(self, data, return_torsion: bool = False):
         """
         Forward pass.
 
@@ -166,6 +220,7 @@ class LocalGeometryGNN(nn.Module):
             geometry_b: (B, max_bonds, 2)  predicted (θ, Δφ) for B's neighbors
         """
         x, edge_index = data.x, data.edge_index
+        elem_idx = x
         node_a, node_b = data.node_a, data.node_b
         batch = getattr(data, 'batch', None)
         edge_attr = getattr(data, 'edge_attr', None)
@@ -218,7 +273,23 @@ class LocalGeometryGNN(nn.Module):
             emb_b = x[node_b].unsqueeze(0)
 
         # Distance prediction
-        distance = self.distance_head(torch.cat([emb_a, emb_b], dim=-1))
+        if self.distance_prior:
+            if batch is not None:
+                ia = node_a + batch_offsets[batch_indices]
+                ib = node_b + batch_offsets[batch_indices]
+            else:
+                ia, ib = node_a, node_b
+            r_sum = self.radius(elem_idx[ia]).view(-1, 1) + self.radius(elem_idx[ib]).view(-1, 1)
+            # symmetric correction: head on both orders, averaged; Softplus is
+            # replaced by a bounded residual (±0.5 Å)
+            corr = 0.5 * (self.distance_head(torch.cat([emb_a, emb_b], dim=-1)) +
+                          self.distance_head(torch.cat([emb_b, emb_a], dim=-1)))
+            if self.distance_correction == "linear":
+                distance = r_sum + corr
+            else:
+                distance = r_sum + 0.5 * torch.tanh(corr)
+        else:
+            distance = self.distance_head(torch.cat([emb_a, emb_b], dim=-1))
 
         # Slot positional embeddings shared by both atoms
         slot_indices = torch.arange(self.max_bonds, device=x.device)
@@ -245,7 +316,58 @@ class LocalGeometryGNN(nn.Module):
             torch.sigmoid(geom_b_raw[:, :, 1:2]) * 360.0,
         ], dim=-1)
 
+        if self.uncertainty:
+            ea_, eb_ = emb_a.detach(), emb_b.detach()
+            ld = 0.5 * (self.unc_dist(torch.cat([ea_, eb_], dim=-1)) + self.unc_dist(torch.cat([eb_, ea_], dim=-1)))
+            self.last_uncertainty = {
+                "dist": F.softplus(ld).view(-1) * 0.01 + 1e-5,                     # Å, starts ≈ 0.007
+                "geom_a": F.softplus(self.unc_slot(slot_repr_a.detach())) * 2.0 + 1e-3,   # degrees
+                "geom_b": F.softplus(self.unc_slot(slot_repr_b.detach())) * 2.0 + 1e-3,
+            }
+
+        if return_torsion:
+            if not self.use_torsion:
+                raise ValueError("Model was built without a torsion head (use_torsion=False)")
+            ea, eb = (emb_a.detach(), emb_b.detach()) if self.torsion_detach else (emb_a, emb_b)
+            if self.torsion_bins:
+                logits = 0.5 * (self.torsion_head(torch.cat([ea, eb], dim=-1)) +
+                                self.torsion_head(torch.cat([eb, ea], dim=-1)))
+                return distance, geometry_a, geometry_b, logits          # (B, K)
+            t = self.torsion_head(torch.cat([ea, eb], dim=-1))
+            t = t / (t.norm(dim=-1, keepdim=True) + 1e-8)          # (B, 2) unit vector
+            torsion_deg = torch.rad2deg(torch.atan2(t[:, 1], t[:, 0]))  # (B,) in (-180, 180]
+            return distance, geometry_a, geometry_b, torsion_deg
         return distance, geometry_a, geometry_b
+
+
+def torsion_bin_centres(k: int) -> torch.Tensor:
+    """Centres (degrees) of the K torsion bins: −180 + i·360/K."""
+    return -180.0 + torch.arange(k, dtype=torch.float) * (360.0 / k)
+
+
+def torsion_to_deg(t: torch.Tensor) -> torch.Tensor:
+    """Torsion head output → degrees: unchanged for the (cos, sin) head; for bin
+    logits (B, K) the centre of the most probable bin."""
+    if t.dim() == 2:
+        return torsion_bin_centres(t.shape[1]).to(t.device)[t.argmax(dim=1)]
+    return t
+
+
+COVALENT_RADII = {"H": 0.31, "B": 0.84, "C": 0.76, "N": 0.71, "O": 0.66, "F": 0.57, "Si": 1.11, "P": 1.07,
+                  "S": 1.05, "Cl": 1.02, "Se": 1.20, "Br": 1.20, "I": 1.39, "As": 1.19, "Ge": 1.20, "Sn": 1.39}
+
+
+def init_radii(model: nn.Module, element_to_idx: dict):
+    """Initialise the learnable radii of a distance_prior model from covalent radii."""
+    if getattr(model, "distance_prior", False):
+        with torch.no_grad():
+            for e, i in element_to_idx.items():
+                if i < model.radius.num_embeddings:
+                    model.radius.weight[i, 0] = COVALENT_RADII.get(e, 1.2)
+            # start the learned correction at exactly 0, i.e. from the physical prior
+            last = [mod for mod in model.distance_head if isinstance(mod, nn.Linear)][-1]
+            last.weight.zero_()
+            last.bias.zero_()
 
 
 def count_parameters(model: nn.Module) -> int:

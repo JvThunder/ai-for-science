@@ -23,8 +23,10 @@ from torch_geometric.loader import DataLoader
 from tqdm import tqdm
 from typing import Dict, List, Optional, Tuple
 import time
+from collections import defaultdict
 
 from ..utils.loss import total_loss, compute_angle_errors
+from ..utils.dataset import stable_hash
 import json
 from pathlib import Path
 
@@ -49,11 +51,19 @@ def compute_batch_loss(
     """
     data = data.to(device)
 
-    # Forward pass
-    pred_dist, pred_geom_a, pred_geom_b = model(data)
+    # Forward pass (torsion only if the model has a torsion head)
+    if getattr(model, 'use_torsion', False):
+        pred_dist, pred_geom_a, pred_geom_b, pred_torsion = model(data, return_torsion=True)
+    else:
+        (pred_dist, pred_geom_a, pred_geom_b), pred_torsion = model(data), None
 
     # Compute loss
-    loss_dict = total_loss(pred_dist, pred_geom_a, pred_geom_b, data, config)
+    loss_dict = total_loss(pred_dist, pred_geom_a, pred_geom_b, data, config,
+                           pred_torsion=pred_torsion)
+    if getattr(model, 'uncertainty', False) and model.last_uncertainty is not None:
+        from src.utils.loss import uncertainty_nll
+        loss_dict['uncertainty'] = uncertainty_nll(model.last_uncertainty, pred_dist, pred_geom_a,
+                                                   pred_geom_b, data, config)
 
     return loss_dict
 
@@ -89,6 +99,7 @@ def train_epoch(
     total_loss = 0.0
     total_distance_loss = 0.0
     total_geometry_loss = 0.0
+    total_torsion_loss = 0.0
     num_batches = 0
 
     # Check for max batches limit (for testing)
@@ -110,8 +121,9 @@ def train_epoch(
         # Compute loss
         loss_dict = compute_batch_loss(model, data, device, config)
 
-        # Backward pass
-        loss_dict['total'].backward()
+        # Backward pass (the uncertainty NLL trains only the detached uncertainty heads and is kept
+        # out of 'total', so validation loss / model selection are unchanged)
+        (loss_dict['total'] + loss_dict.get('uncertainty', 0.0)).backward()
 
         # Gradient clipping
         if config['training'].get('grad_clip', None):
@@ -126,6 +138,7 @@ def train_epoch(
         total_loss += loss_dict['total'].item()
         total_distance_loss += loss_dict['distance'].item()
         total_geometry_loss += loss_dict['geometry'].item()
+        total_torsion_loss += loss_dict['torsion'].item()
         num_batches += 1
 
         # Update progress bar
@@ -141,6 +154,7 @@ def train_epoch(
         'total_loss': total_loss / num_batches if num_batches > 0 else 0.0,
         'distance_loss': total_distance_loss / num_batches if num_batches > 0 else 0.0,
         'geometry_loss': total_geometry_loss / num_batches if num_batches > 0 else 0.0,
+        'torsion_loss': total_torsion_loss / num_batches if num_batches > 0 else 0.0,
         'num_batches': num_batches
     }
 
@@ -165,13 +179,14 @@ def validate_on_file(
     total_loss = 0.0
     total_distance_loss = 0.0
     total_geometry_loss = 0.0
+    total_torsion_loss = 0.0
     num_batches = 0
 
     # Running sums for detailed metrics
     mae_sum = 0.0
     rmse_sum = 0.0
-    mae_angle_sum = 0.0
-    rmse_angle_sum = 0.0
+    theta_abs_sum = theta_sq_sum = phi_abs_sum = phi_sq_sum = 0.0
+    n_slots = 0.0
     total_samples = 0
 
     max_val_batches = config['training'].get('max_val_batches', None)
@@ -192,6 +207,7 @@ def validate_on_file(
             total_loss += loss_dict['total'].item()
             total_distance_loss += loss_dict['distance'].item()
             total_geometry_loss += loss_dict['geometry'].item()
+            total_torsion_loss += loss_dict['torsion'].item()
             num_batches += 1
 
             if compute_detailed_metrics:
@@ -205,24 +221,27 @@ def validate_on_file(
                 bond_mask_a = data.bond_mask_a.view(batch_size, max_bonds)
 
                 # Compute batch-wise MAE/RMSE for distances
-                diff = pred_dist - data.target_distance
+                # (B,1) - (B,) broadcast to (B,B) in v1, comparing every prediction
+                # with every target in the batch (F30) -> flatten both.
+                diff = pred_dist.view(-1) - data.target_distance.view(-1)
                 mae_sum += torch.sum(torch.abs(diff)).item()
                 rmse_sum += torch.sum(diff ** 2).item()
                 total_samples += diff.numel()
 
-                # Compute angle stats incrementally (θ only)
-                pred_theta = pred_geom_a[:, :, 1]
-                target_theta = target_geom_a[:, :, 1]
-                mask = bond_mask_a
-
-                angle_stats = compute_angle_errors(
-                    pred_theta.view(-1),
-                    target_theta.view(-1),
-                    mask.view(-1),
-                    angle_type='regular'
-                )
-                mae_angle_sum += angle_stats['mae'] * mask.sum().item()
-                rmse_angle_sum += (angle_stats['rmse'] ** 2) * mask.sum().item()
+                # Angle errors over valid neighbour slots of both endpoints.
+                # Index 0 = θ, index 1 = Δφ (v1 mistakenly used index 1 as θ and
+                # divided by the bond count instead of the slot count).
+                target_geom_b = data.target_geometry_b.view(batch_size, max_bonds, 2)
+                bond_mask_b = data.bond_mask_b.view(batch_size, max_bonds)
+                for pg, tg, m in ((pred_geom_a, target_geom_a, bond_mask_a),
+                                  (pred_geom_b, target_geom_b, bond_mask_b)):
+                    d_theta = torch.abs(pg[:, :, 0] - tg[:, :, 0])
+                    d_phi = torch.abs(torch.remainder(pg[:, :, 1] - tg[:, :, 1] + 180.0, 360.0) - 180.0)
+                    theta_abs_sum += torch.sum(d_theta * m).item()
+                    theta_sq_sum += torch.sum(d_theta ** 2 * m).item()
+                    phi_abs_sum += torch.sum(d_phi * m).item()
+                    phi_sq_sum += torch.sum(d_phi ** 2 * m).item()
+                    n_slots += m.sum().item()
 
             pbar.set_postfix({
                 'Loss': f"{total_loss/num_batches:.4f}",
@@ -234,6 +253,7 @@ def validate_on_file(
         'total_loss': total_loss / num_batches if num_batches > 0 else 0.0,
         'distance_loss': total_distance_loss / num_batches if num_batches > 0 else 0.0,
         'geometry_loss': total_geometry_loss / num_batches if num_batches > 0 else 0.0,
+        'torsion_loss': total_torsion_loss / num_batches if num_batches > 0 else 0.0,
         'num_batches': num_batches
     }
 
@@ -241,9 +261,11 @@ def validate_on_file(
     if compute_detailed_metrics and total_samples > 0:
         metrics['distance_mae'] = mae_sum / total_samples
         metrics['distance_rmse'] = (rmse_sum / total_samples) ** 0.5
-        if mae_angle_sum > 0:
-            metrics['theta_mae_deg'] = mae_angle_sum / total_samples
-            metrics['theta_rmse_deg'] = (rmse_angle_sum / total_samples) ** 0.5
+        if n_slots > 0:
+            metrics['theta_mae_deg'] = theta_abs_sum / n_slots
+            metrics['theta_rmse_deg'] = (theta_sq_sum / n_slots) ** 0.5
+            metrics['dphi_mae_deg'] = phi_abs_sum / n_slots      # wrapped (periodic)
+            metrics['dphi_rmse_deg'] = (phi_sq_sum / n_slots) ** 0.5
 
     # Free memory after validation
     gc.collect()
@@ -301,7 +323,7 @@ def _get_validation_info_for_current_file(train_dataset, val_dataset, file_idx, 
             continue
 
     # Apply k-fold split logic (same as dataset)
-    rng = rand.Random(split_seed + hash(current_file))
+    rng = rand.Random(split_seed + stable_hash(current_file))
     shuffled_indices = list(valid_indices)
     rng.shuffle(shuffled_indices)
 
@@ -386,6 +408,41 @@ def _save_validation_ids(validation_info_list, config):
     print(f"{'='*60}\n")
 
 
+def _set_file(ds, idx: int):
+    """Point a streaming dataset at file `idx` (explicit, instead of cycling with next_file())."""
+    if ds.current_file_idx == idx and getattr(ds, '_file_loaded_once', False):
+        return
+    ds.chunk_cache.clear()
+    ds.current_file_idx = idx
+    ds.current_file = ds.file_paths[idx]
+    ds._load_file_metadata()
+    ds._file_loaded_once = True
+
+
+def validate_all_files(model, val_dataset, device, config, loader_kwargs) -> Dict[str, float]:
+    """
+    Validate on the WHOLE validation fold (every file), weighting each file by
+    its number of bonds. Used by training.validation_mode = 'epoch' so that the
+    LR scheduler, early stopping and best-checkpoint selection all see one
+    comparable number per epoch (F29). RMSEs are combined via mean squares.
+    """
+    sums, n_tot = defaultdict(float), 0
+    for idx in range(len(val_dataset.file_paths)):
+        _set_file(val_dataset, idx)
+        n = len(val_dataset)
+        if n == 0:
+            continue
+        loader = DataLoader(val_dataset, shuffle=False, **loader_kwargs)
+        m = validate_on_file(model, loader, device, config, compute_detailed_metrics=True)
+        for k, v in m.items():
+            if isinstance(v, (int, float)):
+                sums[k] += (v ** 2 if 'rmse' in k else v) * n
+        n_tot += n
+    out = {k: ((v / n_tot) ** 0.5 if 'rmse' in k else v / n_tot) for k, v in sums.items()}
+    out['n_bonds'] = n_tot
+    return out
+
+
 def train_multi_file(
     model: nn.Module,
     train_dataset,
@@ -468,6 +525,13 @@ def train_multi_file(
     current_fold = config['data'].get('current_fold', 0)
     early_stopping_patience = config['training'].get('early_stopping_patience', 5) if current_fold != -1 else None
     validate_every = config['training'].get('validate_every', 1)
+    # 'per_file' (v1): validate on the current file's val molecules after every
+    #   file and drive scheduler / early stopping / best checkpoint with it —
+    #   those losses come from different molecules each time and are not
+    #   comparable, so ReduceLROnPlateau collapses the LR (F29).
+    # 'epoch': one validation over the whole val fold at the end of each epoch.
+    val_mode = config['training'].get('validation_mode', 'per_file')
+    print(f"Validation mode: {val_mode}")
 
     # DataLoader parameters
     num_workers = config['data'].get('num_workers', 4)
@@ -490,7 +554,10 @@ def train_multi_file(
 
     # Validation ID tracking (built incrementally during first epoch)
     validation_info_list = []
-    export_validation_ids = config['logging'].get('export_validation_ids', False)
+    # With a fixed split file the split *is* the record of validation IDs; the
+    # legacy exporter also read stale column names and always exported 0 IDs.
+    export_validation_ids = (config['logging'].get('export_validation_ids', False)
+                             and not config['data'].get('split_file'))
 
     for epoch in range(start_epoch, num_epochs):
         print(f"\n{'='*60}")
@@ -504,29 +571,11 @@ def train_multi_file(
         for iteration in range(iteration_start, total_files):
             print(f"\n[Epoch {epoch + 1}, Iteration {iteration + 1}/{total_files}]")
 
-            # Switch to next file
-            # Skip file switching on very first iteration (file already loaded at index 0)
-            # OR if we're resuming from start_iteration (files already positioned correctly)
-            should_switch = iteration > 0 and not (epoch == start_epoch and iteration == iteration_start and start_iteration > 0)
-
-            if should_switch:
-                print(f"Switching to file {iteration + 1}/{total_files}...")
-                train_dataset.next_file()
-                # Validation dataset cycles through same files (uses k-fold split)
-                val_dataset.next_file()
-            elif start_iteration > 0 and epoch == start_epoch and iteration == iteration_start:
-                # When resuming, we need to manually set the dataset to the correct file
-                print(f"Resuming at file {iteration + 1}/{total_files}...")
-                # Clear cache and set to correct file index
-                train_dataset.chunk_cache.clear()
-                train_dataset.current_file_idx = iteration
-                train_dataset.current_file = train_dataset.file_paths[iteration]
-                train_dataset._load_file_metadata()
-
-                val_dataset.chunk_cache.clear()
-                val_dataset.current_file_idx = iteration
-                val_dataset.current_file = val_dataset.file_paths[iteration]
-                val_dataset._load_file_metadata()
+            # Position both datasets on file `iteration` explicitly. (The old
+            # next_file() cycling re-trained the last file at the start of every
+            # epoch after the first and made resume bookkeeping fragile.)
+            _set_file(train_dataset, iteration)
+            _set_file(val_dataset, iteration)
 
             # Track validation info during first epoch
             if epoch == 0 and export_validation_ids:
@@ -597,7 +646,7 @@ def train_multi_file(
             val_metrics = None
 
             # Validation
-            if global_epoch % validate_every == 0:
+            if val_mode == 'per_file' and global_epoch % validate_every == 0:
                 print(f"\nRunning validation...")
                 val_start_time = time.time()
                 val_metrics = validate_on_file(
@@ -685,6 +734,50 @@ def train_multi_file(
                     lr=current_lr,
                     epoch=global_epoch
                 )
+
+        if val_mode == 'epoch':
+            print(f"\nValidating on the full validation fold (epoch {epoch + 1})...")
+            loader_kwargs = dict(batch_size=config['data']['batch_size'], num_workers=num_workers,
+                                 prefetch_factor=prefetch_factor,
+                                 pin_memory=device.type == 'cuda', persistent_workers=False)
+            vt = time.time()
+            ev = validate_all_files(model, val_dataset, device, config, loader_kwargs)
+            history['val_loss'].append(ev['total_loss'])
+            history['val_distance_loss'].append(ev['distance_loss'])
+            history['val_geometry_loss'].append(ev['geometry_loss'])
+            print(f"Epoch {epoch + 1} validation ({ev['n_bonds']} bonds, {time.time() - vt:.1f}s): "
+                  f"loss {ev['total_loss']:.6f}, dist MAE {ev.get('distance_mae', float('nan')):.4f} Å, "
+                  f"θ MAE {ev.get('theta_mae_deg', float('nan')):.2f}°, "
+                  f"Δφ MAE {ev.get('dphi_mae_deg', float('nan')):.2f}°, "
+                  f"lr {optimizer.param_groups[0]['lr']:.2e}")
+            if scheduler is not None:
+                if isinstance(scheduler, torch.optim.lr_scheduler.ReduceLROnPlateau):
+                    scheduler.step(ev['total_loss'])
+                else:
+                    scheduler.step()
+            improved = ev['total_loss'] < best_val_loss
+            if improved:
+                best_val_loss = ev['total_loss']
+                patience_counter = 0
+                print(f"  [BEST] New best validation loss: {best_val_loss:.6f}")
+            else:
+                patience_counter += 1
+                print(f"  No improvement ({patience_counter}/{early_stopping_patience})")
+            if checkpoint_callback is not None:
+                checkpoint_callback(epoch=epoch, model=model, optimizer=optimizer, scheduler=scheduler,
+                                    metrics={'iteration': total_files - 1,
+                                             'global_iteration': (epoch + 1) * total_files,
+                                             'train_loss': train_metrics['total_loss'],
+                                             'val_loss': ev['total_loss'], 'best_val_loss': best_val_loss,
+                                             **{f'val_{k}': v for k, v in ev.items()}})
+            if metrics_logger is not None:
+                metrics_logger.log(iteration=(epoch + 1) * total_files, train_loss=train_metrics['total_loss'],
+                                   val_loss=ev['total_loss'],
+                                   metrics={f'val_{k}': v for k, v in ev.items()},
+                                   lr=optimizer.param_groups[0]['lr'], epoch=epoch + 1)
+            if early_stopping_patience is not None and patience_counter >= early_stopping_patience:
+                print(f"\nEarly stopping after epoch {epoch + 1}; best val loss {best_val_loss:.6f}")
+                return history
 
         # End of iteration loop - save validation IDs after first epoch
         if epoch == 0 and export_validation_ids and len(validation_info_list) > 0:

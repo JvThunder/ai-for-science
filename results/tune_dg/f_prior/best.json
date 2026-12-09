@@ -1,0 +1,15 @@
+{
+ "tol12": 0.02,
+ "tol13": 0.02,
+ "refine_after": true,
+ "w_tdist": 0.0,
+ "valid_all": 0.8933333333333333,
+ "connectivity": 0.9866666666666667,
+ "planar": 0.91,
+ "clash_free": 0.9933333333333333,
+ "rmsd_heavy_median": 1.265300268367605,
+ "rmsd_heavy_mean": 1.3588943980886947,
+ "frag_rmsd_median": 0.10620164638037374,
+ "tfd_median": 0.2495957567894209,
+ "bounds_fallback_frac": 0.03
+}

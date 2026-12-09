@@ -72,7 +72,8 @@ def compute_local_geometry(
     reference_idx: int,
     epsilon: float = 1e-6,
     augment_rotation: bool = False,
-    neighbor_sort_keys: Optional[List[Tuple]] = None
+    neighbor_sort_keys: Optional[List[Tuple]] = None,
+    tie_by_azimuth: bool = False
 ) -> Tuple[List[int], List[Tuple[float, float, float]], Tuple[torch.Tensor, torch.Tensor, torch.Tensor]]:
     """
     Compute local Spherical coordinates (r, θ, φ) for neighbors of center_idx,
@@ -214,6 +215,30 @@ def compute_local_geometry(
 
         # Sort by deterministic key (element_type, bond_order, atom_index)
         neighbor_geometry.sort(key=lambda x: idx_to_key.get(x[0], (999, 999, x[0])))
+
+        # F32: neighbours whose keys differ only in the atom index (graph-
+        # equivalent, e.g. the H of CH2/CH3) are interchangeable; ordering them
+        # by index makes their Δφ a coin flip (+120° or 240°). Instead, order
+        # each tied group by azimuth going round from the previous slot, so tied
+        # atoms always get the smallest positive Δφ. Labels of interchangeable
+        # atoms carry no information, so this loses nothing.
+        if tie_by_azimuth and len(neighbor_geometry) > 2:
+            tie = lambda e: idx_to_key.get(e[0], (999, 999, e[0]))[:-1]
+            out, i = [], 0
+            while i < len(neighbor_geometry):
+                j = i
+                while j + 1 < len(neighbor_geometry) and tie(neighbor_geometry[j + 1]) == tie(neighbor_geometry[i]):
+                    j += 1
+                group = neighbor_geometry[i:j + 1]
+                if len(group) > 1:
+                    if not out:                 # group starts the list: lowest key stays slot 0
+                        out.append(group[0])
+                        group = group[1:]
+                    ref = out[-1][3]
+                    group = sorted(group, key=lambda e: (e[3] - ref) % (2 * math.pi))
+                out.extend(group)
+                i = j + 1
+            neighbor_geometry = out
     else:
         # Sort by φ (clockwise order when viewing down bond) - original behavior
         neighbor_geometry.sort(key=lambda x: x[3])  # Sort by phi
@@ -396,11 +421,85 @@ def rmsd(positions_pred: torch.Tensor, positions_true: torch.Tensor) -> float:
     return torch.sqrt(torch.mean(squared_dist)).item()
 
 
+def dihedral_deg(p0, p1, p2, p3) -> float:
+    """
+    Signed dihedral angle p0-p1-p2-p3 in degrees, (-180, 180], IUPAC sign
+    convention (atan2 form; numerically stable near 0 and 180). Returns nan if
+    either plane is undefined (collinear atoms).
+    """
+    p0, p1, p2, p3 = (np.asarray(p, dtype=float) for p in (p0, p1, p2, p3))
+    b0, b1, b2 = p0 - p1, p2 - p1, p3 - p2
+    n = np.linalg.norm(b1)
+    if n < 1e-8:
+        return float('nan')
+    b1 = b1 / n
+    v = b0 - np.dot(b0, b1) * b1
+    w = b2 - np.dot(b2, b1) * b1
+    if np.linalg.norm(v) < 1e-6 or np.linalg.norm(w) < 1e-6:
+        return float('nan')
+    x = np.dot(v, w)
+    y = np.dot(np.cross(b1, v), w)
+    return float(np.degrees(np.arctan2(y, x)))
+
+
+def canonical_ranks(
+    n_atoms: int,
+    adjacency: Dict[int, List[int]],
+    elements: List[str],
+    bond_orders: Optional[Dict[Tuple[int, int], float]] = None,
+    n_iter: int = 3,
+) -> List[int]:
+    """
+    Atom labels that depend only on the molecular graph, not on atom numbering.
+
+    Intuition: v1 broke ties between neighbours with the same element and bond
+    order by *atom index*, so renumbering a molecule could swap two slots
+    (e.g. -CH3 vs -CH2CH3 on the same carbon) and change the prediction and the
+    reconstruction (reviewer 1 c.12, reviewer 2 c.8). Here each atom starts
+    with (element, degree, sorted bond orders) and is repeatedly refined with
+    the multiset of (bond order, neighbour label) — Weisfeiler-Lehman colour
+    refinement, the idea behind Morgan/ECFP fingerprints. After 2 rounds a
+    methyl and an ethyl already differ.
+
+    Labels are turned into integers by sorting the label tuples, so the result
+    is invariant to atom order. Refinement is capped at ``n_iter`` rounds, which
+    keeps it O(n_iter * bonds) even for very long polymers and matches the
+    local information the model sees. Atoms still tied after refinement have
+    identical local environments, so swapping them does not change model input.
+    """
+    def order(i, j):
+        if bond_orders is None:
+            return 1.0
+        return float(bond_orders.get((i, j), bond_orders.get((j, i), 1.0)))
+
+    labels = [
+        (elements[i], len(adjacency.get(i, [])),
+         tuple(sorted(order(i, j) for j in adjacency.get(i, []))))
+        for i in range(n_atoms)
+    ]
+    ranks = _labels_to_ranks(labels)
+    for _ in range(n_iter):
+        new_labels = [
+            (ranks[i], tuple(sorted((order(i, j), ranks[j]) for j in adjacency.get(i, []))))
+            for i in range(n_atoms)
+        ]
+        # No early stop: always n_iter rounds, so the *relative order* of two
+        # labels means the same thing in every molecule (training and inference).
+        ranks = _labels_to_ranks(new_labels)
+    return ranks
+
+
+def _labels_to_ranks(labels: List[Tuple]) -> List[int]:
+    lookup = {lab: r for r, lab in enumerate(sorted(set(labels)))}
+    return [lookup[lab] for lab in labels]
+
+
 def get_neighbor_sort_keys(
     neighbor_indices: List[int],
     elements: List[str],
     bond_orders: Optional[Dict[Tuple[int, int], float]] = None,
-    center_idx: int = -1
+    center_idx: int = -1,
+    ranks: Optional[List[int]] = None,
 ) -> List[Tuple]:
     """
     Create deterministic sort keys for neighbors based on element type, bond order, and index.
@@ -437,9 +536,14 @@ def get_neighbor_sort_keys(
         else:
             bond_order = 1.0
 
-        # Sort key: (element_priority, -bond_order, atom_index)
-        # Negative bond order so higher bond orders come first
-        sort_keys.append((elem_prio, -bond_order, n_idx))
+        # Sort key: (element_priority, -bond_order, [canonical_rank,] atom_index)
+        # Negative bond order so higher bond orders come first. With ``ranks``
+        # (from canonical_ranks) ties are broken by graph environment instead of
+        # by atom numbering; ranks=None reproduces v1.
+        if ranks is not None:
+            sort_keys.append((elem_prio, -bond_order, ranks[n_idx], n_idx))
+        else:
+            sort_keys.append((elem_prio, -bond_order, n_idx))
 
     return sort_keys
 
@@ -504,3 +608,22 @@ def convert_to_relative_azimuthal(
         geometry_relative[curr_idx, phi_idx] = delta_phi
 
     return geometry_relative
+
+
+def slot_parity(pos, center: int, reference: int, s0: int, s1: int) -> float:
+    """Handedness (+1 / -1) of a stereocentre's neighbours in slot order: sign of the triple product
+    (ref - c) · ((s0 - c) × (s1 - c)). This is exactly the handedness the Δφ labels of `center` encode
+    for this reference bond (data.stereo_input, F9 / R2.8). 0 if degenerate."""
+    import numpy as _np
+    P = _np.asarray(pos, dtype=float)
+    c = P[center]
+    v = float(_np.dot(P[reference] - c, _np.cross(P[s0] - c, P[s1] - c)))
+    return 0.0 if abs(v) < 1e-6 else (1.0 if v > 0 else -1.0)
+
+
+def slots_untied(sort_keys) -> bool:
+    """True if no two neighbours share a sort key apart from the atom index, i.e. the slot order is
+    fixed by the graph alone (no tie broken by index or by azimuth). Stereo input is only defined then:
+    with tied slots, the handedness label would depend on the arbitrary tie-break."""
+    k = [tuple(x[:-1]) for x in sort_keys]
+    return len(set(k)) == len(k)

@@ -1,0 +1,13 @@
+{
+ "method": "gc3d_dg",
+ "n": 299,
+ "spearman_mol_sigma_dist_vs_rmsd": -0.15339318982738884,
+ "spearman_mol_sigma_theta_vs_rmsd": 0.21140086642275144,
+ "spearman_mol_sigma_dphi_vs_rmsd": 0.2640322327220489,
+ "invalid_n": 25,
+ "invalid_of": 300,
+ "auroc_invalid_max_sigma_dist": 0.9377454545454545,
+ "auroc_invalid_max_sigma_theta": 0.8586909090909091,
+ "auroc_invalid_n_atoms": 0.40101818181818183,
+ "auroc_invalid_oracle_max_bond_err": 0.9655272727272727
+}

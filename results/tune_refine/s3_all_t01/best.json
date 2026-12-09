@@ -1,0 +1,15 @@
+{
+ "w_bond": 10.0,
+ "w_angle": 1.0,
+ "w_azimuth": 0.1,
+ "w_torsion": 0.0,
+ "w_clash": 1.0,
+ "clash_scale": 0.7,
+ "valid_all": 0.8333333333333334,
+ "connectivity": 0.9666666666666667,
+ "clash_free": 0.9733333333333334,
+ "planar": 0.8733333333333333,
+ "bond_ok": 0.9466666666666667,
+ "arom_dev_median": 0.10487846182128578,
+ "rmsd_heavy_median": 1.3681431034092473
+}

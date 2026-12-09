@@ -45,8 +45,8 @@ except ImportError:
 
 # Import utilities
 from src.utils.config import load_config, validate_config, print_config
-from src.utils.model import LocalGeometryGNN, count_parameters, initialize_weights
-from src.utils.dataset import MultiFileStreamingDataset, get_element_vocab
+from src.utils.model import LocalGeometryGNN, count_parameters, initialize_weights, init_radii
+from src.utils.dataset import MultiFileStreamingDataset, get_element_vocab, stable_hash
 from src.train.train_loop import train_multi_file
 from src.utils.checkpoint import save_checkpoint, load_checkpoint, find_latest_checkpoint
 from src.utils.metrics import MetricsLogger
@@ -144,8 +144,26 @@ def create_datasets(config):
     vocab_size = len(element_to_idx)
     print(f"Vocabulary size: {vocab_size}")
 
-    # Update config with vocab size
+    # Update config with vocab size, and store the vocabulary itself so every
+    # checkpoint is self-describing (v1's 60-element vocab file was lost, so the
+    # released checkpoint could not be reloaded with the released config).
     config['model']['vocab_size'] = vocab_size
+    config['data']['element_vocab'] = dict(element_to_idx)
+
+    # Run metadata for reproducibility (stored in every checkpoint via config)
+    import hashlib, subprocess
+    meta = {}
+    try:
+        meta['git_sha'] = subprocess.run(['git', 'rev-parse', 'HEAD'], capture_output=True,
+                                         text=True, check=True).stdout.strip()
+        meta['git_dirty'] = bool(subprocess.run(['git', 'status', '--porcelain'],
+                                                capture_output=True, text=True).stdout.strip())
+    except Exception:
+        meta['git_sha'] = None
+    sf = config['data'].get('split_file')
+    if sf and Path(sf).exists():
+        meta['split_sha256'] = hashlib.sha256(Path(sf).read_bytes()).hexdigest()
+    config['run_meta'] = meta
 
     # Get k-fold configuration
     kfold = config['data'].get('kfold', 5)  # Default k=5
@@ -164,6 +182,16 @@ def create_datasets(config):
 
     max_samples = config['data'].get('max_samples', None)
 
+    # Fixed CID-level split (src/data/make_split.py). Replaces hash()-seeded
+    # per-file shuffling, which was not reproducible across processes.
+    split_file = config['data'].get('split_file', None)
+    if split_file:
+        print(f"  Using fixed split file: {split_file}")
+    subgraph_depth = config['data'].get('subgraph_depth', 1)
+    canonical_order = config['data'].get('canonical_neighbor_order', False)
+    print(f"  Canonical (graph-based) neighbour ordering: {canonical_order}")
+    print(f"  Subgraph extraction depth: {subgraph_depth}")
+
     # Create training dataset
     print("\nCreating training dataset...")
     train_dataset = MultiFileStreamingDataset(
@@ -177,7 +205,15 @@ def create_datasets(config):
         split_seed=split_seed,
         kfold=kfold,
         current_fold=current_fold,
-        max_samples=max_samples
+        max_samples=max_samples,
+        split_file=split_file,
+        subgraph_depth=subgraph_depth,
+        canonical_order=canonical_order,
+        train_fraction=config['data'].get('train_fraction', 1.0),
+        random_orientation=config['data'].get('random_orientation', False),
+        edge_features=config['data'].get('edge_features', 'basic'),
+        stereo_input=config['data'].get('stereo_input', False),
+        tie_order=config['data'].get('tie_order', 'index')
     )
 
     print(f"Training dataset created:")
@@ -198,7 +234,13 @@ def create_datasets(config):
         split_seed=split_seed,
         kfold=kfold,
         current_fold=current_fold,
-        max_samples=max_samples
+        max_samples=max_samples,
+        split_file=split_file,
+        subgraph_depth=subgraph_depth,
+        canonical_order=canonical_order,
+        edge_features=config['data'].get('edge_features', 'basic'),
+        stereo_input=config['data'].get('stereo_input', False),
+        tie_order=config['data'].get('tie_order', 'index')
     )
     print(f"Validation dataset created:")
     print(f"  Files: {len(val_dataset.file_paths)}")
@@ -234,11 +276,20 @@ def create_model(config, device):
         depth=config['model'].get('depth', 1),
         use_bond_types=config['model'].get('use_bond_types', True),
         num_bond_types=config['model'].get('num_bond_types', 4),
-        bond_embedding_dim=config['model'].get('bond_embedding_dim', 8)
+        bond_embedding_dim=config['model'].get('bond_embedding_dim', 8),
+        use_chirality=config['model'].get('use_chirality', True),
+        use_torsion=config['model'].get('use_torsion', False),
+        distance_prior=config['model'].get('distance_prior', False),
+        distance_correction=config['model'].get('distance_correction', 'tanh'),
+        torsion_bins=config['model'].get('torsion_bins', 0),
+        torsion_detach=config['model'].get('torsion_detach', False),
+        uncertainty=config['model'].get('uncertainty', False),
+        norm=config['model'].get('norm', 'batch')
     ).to(device)
 
     # Initialize weights
     initialize_weights(model)
+    init_radii(model, config['data'].get('element_vocab', {}))
 
     # Count parameters
     num_params = count_parameters(model)
@@ -309,7 +360,7 @@ def export_validation_ids_to_file(config, train_dataset, val_dataset):
                 continue
 
         # Apply k-fold split logic (same as dataset)
-        rng = rand.Random(split_seed + hash(file_path))
+        rng = rand.Random(split_seed + stable_hash(file_path))
         shuffled_indices = list(valid_indices)
         rng.shuffle(shuffled_indices)
 
@@ -396,11 +447,30 @@ def create_optimizer_and_scheduler(model, config):
     print("Creating optimizer and scheduler...")
 
     # Optimizer
-    optimizer = optim.Adam(
-        model.parameters(),
-        lr=config['training']['learning_rate'],
-        weight_decay=config['training'].get('weight_decay', 0.001)
-    )
+    # 'adam' (v1): coupled L2 on every parameter. Under Adam's per-parameter
+    #   normalisation, a parameter whose data gradient is zero in most batches
+    #   (the embedding row / radius of a rare element) is pushed toward 0 by
+    #   ~lr per step by the decay term alone, so rare elements lose their
+    #   identity (F35: learned Br radius 1.20 -> 0.09 Å in 10 epochs).
+    # 'adamw': decoupled decay, and none on embeddings / radii / biases / norms.
+    opt_name = config['training'].get('optimizer', 'adam')
+    wd = config['training'].get('weight_decay', 0.001)
+    lr = config['training']['learning_rate']
+    if opt_name == 'adamw':
+        decay, no_decay = [], []
+        for name, p in model.named_parameters():
+            if not p.requires_grad:
+                continue
+            if p.ndim < 2 or 'embedding' in name or name.startswith('radius'):
+                no_decay.append(p)
+            else:
+                decay.append(p)
+        optimizer = optim.AdamW([{'params': decay, 'weight_decay': wd},
+                                 {'params': no_decay, 'weight_decay': 0.0}], lr=lr)
+        print(f"  Optimizer: AdamW (decay on {len(decay)} tensors, none on {len(no_decay)})")
+    else:
+        optimizer = optim.Adam(model.parameters(), lr=lr, weight_decay=wd)
+        print("  Optimizer: Adam with coupled L2 (v1)")
 
     # Scheduler
     scheduler_type = config['training'].get('lr_scheduler', None)
@@ -624,7 +694,7 @@ def main():
         model=model,
         config=config,
         metrics={'history': history},
-        save_dir="models",
+        save_dir=config['checkpointing']['checkpoint_dir'],  # v1 wrote into models/ unconditionally
         filename="final_model.pt"
     )
 
@@ -641,7 +711,10 @@ if __name__ == "__main__":
         main()
     except KeyboardInterrupt:
         print("\n\nTraining interrupted by user.")
+        raise SystemExit(130)
     except Exception as e:
         print(f"\n\nError during training: {e}")
         import traceback
         traceback.print_exc()
+        # v1 exited 0 here, so failed runs looked successful to run_matrix
+        raise SystemExit(1)

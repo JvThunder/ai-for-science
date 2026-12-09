@@ -52,6 +52,8 @@ dependencies = [
     "mypy>=1.0.0",
     "ipython>=8.0.0",
     "jupyter>=1.0.0",
+    "rdkit>=2024.3.5",
+    "imageio>=2.35.1",
 ]
 
 [project.urls]

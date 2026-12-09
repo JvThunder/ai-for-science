@@ -136,7 +136,8 @@ def geometry_loss(
     target_geom: torch.Tensor,
     mask: torch.Tensor,
     weights: Optional[Dict[str, float]] = None,
-    reduction: str = 'mean'
+    reduction: str = 'mean',
+    known_handedness: Optional[torch.Tensor] = None
 ) -> torch.Tensor:
     """
     Compute combined loss for (θ, Δφ) angular geometry with proper handling of each component.
@@ -172,14 +173,42 @@ def geometry_loss(
     theta_diff = torch.abs(pred_theta - target_theta)
     loss_theta = (theta_diff / 180.0) * mask  # Normalize by 180°
 
-    # Loss for Δφ (relative azimuthal difference) - normalized by 360°
-    # No circular wraparound needed since these are differences, not absolute angles
-    delta_phi_diff = torch.abs(pred_delta_phi - target_delta_phi)
-    loss_delta_phi = (delta_phi_diff / 360.0) * mask  # Normalize by 360°
+    # Loss for Δφ (relative azimuthal difference).
+    # Δφ lives on a circle: 359° and 1° are 2° apart, not 358°. The v1 'linear'
+    # loss ignored this (reviewer 2, comment 6); it is kept only to reproduce v1.
+    #   linear : |Δφ̂ - Δφ| / 360                     (v1, not periodic)
+    #   wrapped: shortest angular distance / 180     (periodic L1, range [0, 1])
+    #   cosine : (1 - cos(Δφ̂ - Δφ)) / 2               (periodic, smooth, range [0, 1])
+    phi_mode = weights.get('phi_loss', 'linear')
+
+    def _phi_loss(target):
+        raw_diff = pred_delta_phi - target
+        if phi_mode == 'linear':
+            return (torch.abs(raw_diff) / 360.0) * mask
+        if phi_mode == 'wrapped':
+            wrapped = torch.remainder(raw_diff + 180.0, 360.0) - 180.0
+            return (torch.abs(wrapped) / 180.0) * mask
+        if phi_mode == 'cosine':
+            return 0.5 * (1.0 - torch.cos(torch.deg2rad(raw_diff))) * mask
+        raise ValueError(f"Unknown phi_loss '{phi_mode}' (linear|wrapped|cosine)")
+
+    loss_delta_phi = _phi_loss(target_delta_phi)
+    # F32: mirror-invariant Δφ. The handedness of a centre's neighbour
+    # arrangement (Δφ vs 360°−Δφ for all its slots together) is not determined
+    # by a stereo-free graph — it flips between the bonds to equivalent atoms
+    # (e.g. the two H of a CH2) and at stereocentres. Score each centre against
+    # the label and its mirror image and keep the better, so the model learns
+    # the shape (magnitudes, planarity) but is not asked to guess handedness.
+    if weights.get('phi_mirror', False) and phi_mode != 'linear':
+        loss_mirror = _phi_loss(torch.remainder(360.0 - target_delta_phi, 360.0))
+        use_mirror = loss_mirror.sum(dim=1, keepdim=True) < loss_delta_phi.sum(dim=1, keepdim=True)
+        if known_handedness is not None:          # stereo input: handedness given → score the label only
+            use_mirror = use_mirror & (known_handedness.view(-1, 1) < 0.5)
+        loss_delta_phi = torch.where(use_mirror, loss_mirror, loss_delta_phi)
 
     # Combine with weights and AVERAGE (not sum) the two components
     # This ensures the geometry loss stays in a reasonable [0, ~1] range
-    num_components = sum(weights.values())  # Typically 2.0 if all weights are 1.0
+    num_components = weights['theta'] + weights['phi']  # Typically 2.0
     total_loss = (
         weights['theta'] * loss_theta +
         weights['phi'] * loss_delta_phi
@@ -200,7 +229,8 @@ def total_loss(
     pred_geom_a: torch.Tensor,
     pred_geom_b: torch.Tensor,
     data,
-    config: Optional[Dict] = None
+    config: Optional[Dict] = None,
+    pred_torsion: Optional[torch.Tensor] = None
 ) -> Dict[str, torch.Tensor]:
     """
     Compute total training loss combining all components.
@@ -245,7 +275,9 @@ def total_loss(
     # Geometry component weights - all equal
     geom_weights = {
         'theta': config['loss'].get('theta_weight', 1.0),
-        'phi': config['loss'].get('phi_weight', 1.0)
+        'phi': config['loss'].get('phi_weight', 1.0),
+        'phi_loss': config['loss'].get('phi_loss', 'linear'),
+        'phi_mirror': config['loss'].get('phi_mirror', False),
     }
 
     # Distance loss (percentage-based)
@@ -262,7 +294,8 @@ def total_loss(
         target_geom_a,
         mask_a,
         weights=geom_weights,
-        reduction='mean'
+        reduction='mean',
+        known_handedness=getattr(data, 'stereo_a', None)
     )
 
     # Geometry loss for node B
@@ -274,7 +307,8 @@ def total_loss(
         target_geom_b,
         mask_b,
         weights=geom_weights,
-        reduction='mean'
+        reduction='mean',
+        known_handedness=getattr(data, 'stereo_b', None)
     )
 
     # Combined geometry loss (average of A and B)
@@ -287,8 +321,68 @@ def total_loss(
         config['loss']['geometry_weight'] * loss_geometry
     ) / num_components  # Average across distance and geometry
 
+    # Torsion loss (periodic): (1 - cos(τ̂ - τ)) / 2 ∈ [0, 1], masked where the
+    # dihedral is undefined (an endpoint has no other neighbour).
+    loss_torsion = torch.zeros((), device=pred_dist.device)
+    if pred_torsion is not None and pred_torsion.dim() == 2:
+        # Binned torsion (model.torsion_bins): set-valued label. All dihedrals to
+        # graph-equivalent reference atoms, and (torsion_symmetric) their mirror
+        # images, are correct answers; loss = −log P(any correct bin) / log K ∈ [0, ~1].
+        t_mask = data.torsion_mask.view(-1)
+        K = pred_torsion.shape[1]
+        if config['loss'].get('torsion_symmetric', False) and hasattr(data, 'target_torsion_alts'):
+            alts = data.target_torsion_alts.view(-1, 9)
+            am = data.torsion_alt_mask.view(-1, 9)
+            alts, am = torch.cat([alts, -alts], dim=1), torch.cat([am, am], dim=1)
+        else:
+            alts, am = data.target_torsion.view(-1, 1), torch.ones_like(data.target_torsion.view(-1, 1))
+        # Cosine (von Mises) kernel between every bin centre and every correct answer:
+        # w_k = max_alt exp(κ(cos(c_k − τ_alt) − 1)), κ = 1/σ² (σ = loss.torsion_bin_sigma, deg).
+        # 1 at the answer, smooth and periodic around it, so a 5° miss is nearly right.
+        centres = torch.deg2rad(-180.0 + torch.arange(K, device=pred_torsion.device, dtype=pred_torsion.dtype)
+                                * (360.0 / K))
+        sigma = math.radians(config['loss'].get('torsion_bin_sigma', 360.0 / K / 2.0))
+        kappa = 1.0 / sigma ** 2
+        diff = centres.view(1, 1, K) - torch.deg2rad(alts).unsqueeze(-1)              # (B, A, K)
+        kern = torch.exp(kappa * (torch.cos(diff) - 1.0)) * (am > 0).unsqueeze(-1).to(diff.dtype)
+        w = kern.max(dim=1).values                                                      # (B, K)
+        has = (am > 0).any(dim=1).float() * t_mask
+        p = torch.softmax(pred_torsion, dim=1)
+        if config['loss'].get('torsion_bin_loss', 'soft_ce') == 'expected_cos':
+            # Ablation only: Σ_k p_k (1 − cos(c_k − τ_nearest))/2. Linear in p → collapses to one bin at
+            # the circular mean of the answers (the averaging failure of the regression head).
+            d_near = torch.max(torch.cos(diff).masked_fill((am <= 0).unsqueeze(-1), -1.0), dim=1).values
+            per = torch.sum(p * 0.5 * (1.0 - d_near), dim=1)
+            loss_torsion = torch.sum(per * has) / (torch.sum(has) + 1e-8)
+        else:
+            # soft_ce: −log P(near a correct answer) / log K  (a proper score: learns the distribution)
+            lp = torch.log(torch.sum(p * w, dim=1).clamp_min(1e-12))
+            loss_torsion = -torch.sum(lp * has) / (torch.sum(has) + 1e-8) / math.log(K)
+        w_t = config['loss'].get('torsion_weight', 1.0)
+        total = (num_components * total + w_t * loss_torsion) / (num_components + w_t)
+    elif pred_torsion is not None:
+        t_mask = data.torsion_mask.view(-1)
+        t_true = data.target_torsion.view(-1)
+        if config['loss'].get('torsion_symmetric', False) and hasattr(data, 'target_torsion_alts'):
+            # min over symmetry-equivalent reference atoms (F31); padded slots → +inf
+            # ...and over the mirror image (−τ): gauche+ / gauche− are not
+            # distinguished by a stereo-free graph either.
+            alts = data.target_torsion_alts.view(-1, 9)
+            am = data.torsion_alt_mask.view(-1, 9)
+            alts, am = torch.cat([alts, -alts], dim=1), torch.cat([am, am], dim=1)
+            per_alt = 0.5 * (1.0 - torch.cos(torch.deg2rad(pred_torsion.view(-1, 1) - alts)))
+            per_alt = torch.where(am > 0, per_alt, torch.full_like(per_alt, float('inf')))
+            per = per_alt.min(dim=1).values
+            per = torch.where(torch.isfinite(per), per, torch.zeros_like(per))
+        else:
+            per = 0.5 * (1.0 - torch.cos(torch.deg2rad(pred_torsion.view(-1) - t_true)))
+        loss_torsion = torch.sum(per * t_mask) / (torch.sum(t_mask) + 1e-8)
+        w_t = config['loss'].get('torsion_weight', 1.0)
+        total = (num_components * total + w_t * loss_torsion) / (num_components + w_t)
+
     return {
         'total': total,
+        'torsion': loss_torsion,
         'distance': loss_distance,
         'geometry_a': loss_geom_a,
         'geometry_b': loss_geom_b,
@@ -297,6 +391,34 @@ def total_loss(
 
 
 # Utility functions for loss analysis
+
+def uncertainty_nll(unc, pred_dist, pred_geom_a, pred_geom_b, data, config):
+    """Laplace NLL of the (detached) residuals under the predicted scales: mean(|r|/b + log b) for the
+    distance (Å) and for θ / Δφ per slot (degrees; Δφ wrapped, under the per-centre label/mirror choice
+    when loss.phi_mirror, slot 0 excluded). Only the uncertainty heads receive gradient."""
+    r_d = (pred_dist.view(-1) - data.target_distance.view(-1)).abs().detach()
+    b_d = unc["dist"].view(-1)
+    nll = torch.mean(r_d / b_d + torch.log(b_d))
+    B = pred_geom_a.size(0)
+    for pg, tg, mk, b in ((pred_geom_a, data.target_geometry_a, data.bond_mask_a, unc["geom_a"]),
+                          (pred_geom_b, data.target_geometry_b, data.bond_mask_b, unc["geom_b"])):
+        tg = tg.view(B, -1, 2)
+        mk = mk.view(B, -1)
+        r_t = (pg[:, :, 0] - tg[:, :, 0]).abs().detach()
+        e1 = (torch.remainder(pg[:, :, 1] - tg[:, :, 1] + 180.0, 360.0) - 180.0).abs().detach()
+        if config['loss'].get('phi_mirror', False):
+            e2 = (torch.remainder(pg[:, :, 1] + tg[:, :, 1] + 180.0, 360.0) - 180.0).abs().detach()
+            use2 = ((e2 * mk).sum(1) < (e1 * mk).sum(1)).unsqueeze(1)
+            r_p = torch.where(use2, e2, e1)
+        else:
+            r_p = e1
+        mp = mk.clone()
+        mp[:, 0] = 0
+        n_t, n_p = mk.sum() + 1e-8, mp.sum() + 1e-8
+        nll = nll + torch.sum((r_t / b[:, :, 0] + torch.log(b[:, :, 0])) * mk) / n_t
+        nll = nll + torch.sum((r_p / b[:, :, 1] + torch.log(b[:, :, 1])) * mp) / n_p
+    return nll
+
 
 def compute_angle_errors(
     pred_angles: torch.Tensor,

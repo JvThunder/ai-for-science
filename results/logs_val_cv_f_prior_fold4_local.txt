@@ -1,0 +1,192 @@
+Using device: cuda
+Configuration loaded from: config/config.yaml
+Loaded model from runs/cv_f_prior_fold4/checkpoints/best_model.pt
+  Vocabulary size: 70
+  Max bonds: 7
+
+Loading metadata from: Database_final/Compound_batch_001_props_geom_cleaned.csv
+Metadata loaded (val split): 84 molecules, 3324 bonds
+Dataset initialized with 1 files
+Current file: Database_final/Compound_batch_001_props_geom_cleaned.csv
+Found 84 valid molecules with 3324 bonds
+[1/20] Compound_batch_001_props_geom_cleaned.csv: 3324 bonds so far
+
+Loading metadata from: Database_final/Compound_batch_002_props_geom_cleaned.csv
+Metadata loaded (val split): 98 molecules, 3895 bonds
+Dataset initialized with 1 files
+Current file: Database_final/Compound_batch_002_props_geom_cleaned.csv
+Found 98 valid molecules with 3895 bonds
+[2/20] Compound_batch_002_props_geom_cleaned.csv: 7219 bonds so far
+
+Loading metadata from: Database_final/Compound_batch_003_props_geom_cleaned.csv
+Metadata loaded (val split): 90 molecules, 3778 bonds
+Dataset initialized with 1 files
+Current file: Database_final/Compound_batch_003_props_geom_cleaned.csv
+Found 90 valid molecules with 3778 bonds
+[3/20] Compound_batch_003_props_geom_cleaned.csv: 10997 bonds so far
+
+Loading metadata from: Database_final/Compound_batch_004_props_geom_cleaned.csv
+Metadata loaded (val split): 79 molecules, 3164 bonds
+Dataset initialized with 1 files
+Current file: Database_final/Compound_batch_004_props_geom_cleaned.csv
+Found 79 valid molecules with 3164 bonds
+[4/20] Compound_batch_004_props_geom_cleaned.csv: 14161 bonds so far
+
+Loading metadata from: Database_final/Compound_batch_005_props_geom_cleaned.csv
+Metadata loaded (val split): 98 molecules, 4222 bonds
+Dataset initialized with 1 files
+Current file: Database_final/Compound_batch_005_props_geom_cleaned.csv
+Found 98 valid molecules with 4222 bonds
+[5/20] Compound_batch_005_props_geom_cleaned.csv: 18383 bonds so far
+
+Loading metadata from: Database_final/Compound_batch_006_props_geom_cleaned.csv
+Metadata loaded (val split): 86 molecules, 3402 bonds
+Dataset initialized with 1 files
+Current file: Database_final/Compound_batch_006_props_geom_cleaned.csv
+Found 86 valid molecules with 3402 bonds
+[6/20] Compound_batch_006_props_geom_cleaned.csv: 21785 bonds so far
+
+Loading metadata from: Database_final/Compound_batch_007_props_geom_cleaned.csv
+Metadata loaded (val split): 71 molecules, 2756 bonds
+Dataset initialized with 1 files
+Current file: Database_final/Compound_batch_007_props_geom_cleaned.csv
+Found 71 valid molecules with 2756 bonds
+[7/20] Compound_batch_007_props_geom_cleaned.csv: 24541 bonds so far
+
+Loading metadata from: Database_final/Compound_batch_008_props_geom_cleaned.csv
+Metadata loaded (val split): 74 molecules, 3321 bonds
+Dataset initialized with 1 files
+Current file: Database_final/Compound_batch_008_props_geom_cleaned.csv
+Found 74 valid molecules with 3321 bonds
+[8/20] Compound_batch_008_props_geom_cleaned.csv: 27862 bonds so far
+
+Loading metadata from: Database_final/Compound_batch_009_props_geom_cleaned.csv
+Metadata loaded (val split): 90 molecules, 3596 bonds
+Dataset initialized with 1 files
+Current file: Database_final/Compound_batch_009_props_geom_cleaned.csv
+Found 90 valid molecules with 3596 bonds
+[9/20] Compound_batch_009_props_geom_cleaned.csv: 31458 bonds so far
+
+Loading metadata from: Database_final/Compound_batch_010_props_geom_cleaned.csv
+Metadata loaded (val split): 95 molecules, 3477 bonds
+Dataset initialized with 1 files
+Current file: Database_final/Compound_batch_010_props_geom_cleaned.csv
+Found 95 valid molecules with 3477 bonds
+[10/20] Compound_batch_010_props_geom_cleaned.csv: 34935 bonds so far
+
+Loading metadata from: Database_final/Compound_batch_011_props_geom_cleaned.csv
+Metadata loaded (val split): 97 molecules, 3593 bonds
+Dataset initialized with 1 files
+Current file: Database_final/Compound_batch_011_props_geom_cleaned.csv
+Found 97 valid molecules with 3593 bonds
+[11/20] Compound_batch_011_props_geom_cleaned.csv: 38528 bonds so far
+
+Loading metadata from: Database_final/Compound_batch_012_props_geom_cleaned.csv
+Metadata loaded (val split): 101 molecules, 3446 bonds
+Dataset initialized with 1 files
+Current file: Database_final/Compound_batch_012_props_geom_cleaned.csv
+Found 101 valid molecules with 3446 bonds
+[12/20] Compound_batch_012_props_geom_cleaned.csv: 41974 bonds so far
+
+Loading metadata from: Database_final/Compound_batch_013_props_geom_cleaned.csv
+Metadata loaded (val split): 82 molecules, 3028 bonds
+Dataset initialized with 1 files
+Current file: Database_final/Compound_batch_013_props_geom_cleaned.csv
+Found 82 valid molecules with 3028 bonds
+[13/20] Compound_batch_013_props_geom_cleaned.csv: 45002 bonds so far
+
+Loading metadata from: Database_final/Compound_batch_014_props_geom_cleaned.csv
+Metadata loaded (val split): 80 molecules, 3028 bonds
+Dataset initialized with 1 files
+Current file: Database_final/Compound_batch_014_props_geom_cleaned.csv
+Found 80 valid molecules with 3028 bonds
+[14/20] Compound_batch_014_props_geom_cleaned.csv: 48030 bonds so far
+
+Loading metadata from: Database_final/Compound_batch_015_props_geom_cleaned.csv
+Metadata loaded (val split): 88 molecules, 3303 bonds
+Dataset initialized with 1 files
+Current file: Database_final/Compound_batch_015_props_geom_cleaned.csv
+Found 88 valid molecules with 3303 bonds
+[15/20] Compound_batch_015_props_geom_cleaned.csv: 51333 bonds so far
+
+Loading metadata from: Database_final/Compound_batch_016_props_geom_cleaned.csv
+Metadata loaded (val split): 86 molecules, 3274 bonds
+Dataset initialized with 1 files
+Current file: Database_final/Compound_batch_016_props_geom_cleaned.csv
+Found 86 valid molecules with 3274 bonds
+[16/20] Compound_batch_016_props_geom_cleaned.csv: 54607 bonds so far
+
+Loading metadata from: Database_final/Compound_batch_017_props_geom_cleaned.csv
+Metadata loaded (val split): 89 molecules, 3515 bonds
+Dataset initialized with 1 files
+Current file: Database_final/Compound_batch_017_props_geom_cleaned.csv
+Found 89 valid molecules with 3515 bonds
+[17/20] Compound_batch_017_props_geom_cleaned.csv: 58122 bonds so far
+
+Loading metadata from: Database_final/Compound_batch_018_props_geom_cleaned.csv
+Metadata loaded (val split): 78 molecules, 2771 bonds
+Dataset initialized with 1 files
+Current file: Database_final/Compound_batch_018_props_geom_cleaned.csv
+Found 78 valid molecules with 2771 bonds
+[18/20] Compound_batch_018_props_geom_cleaned.csv: 60893 bonds so far
+
+Loading metadata from: Database_final/Compound_batch_019_props_geom_cleaned.csv
+Metadata loaded (val split): 79 molecules, 2957 bonds
+Dataset initialized with 1 files
+Current file: Database_final/Compound_batch_019_props_geom_cleaned.csv
+Found 79 valid molecules with 2957 bonds
+[19/20] Compound_batch_019_props_geom_cleaned.csv: 63850 bonds so far
+
+Loading metadata from: Database_final/Compound_batch_020_props_geom_cleaned.csv
+Metadata loaded (val split): 76 molecules, 3074 bonds
+Dataset initialized with 1 files
+Current file: Database_final/Compound_batch_020_props_geom_cleaned.csv
+Found 76 valid molecules with 3074 bonds
+[20/20] Compound_batch_020_props_geom_cleaned.csv: 66924 bonds so far
+{
+ "distance_all": {
+  "n": 66924,
+  "mae": 0.0073854358854898595,
+  "rmse": 0.026760721040486303
+ },
+ "distance_heavy": {
+  "n": 35635,
+  "mae": 0.010098987760058088,
+  "rmse": 0.023217321165927774
+ },
+ "theta_all": {
+  "n": 234162,
+  "mae": 2.1461123489429212,
+  "rmse": 4.429754956343595
+ },
+ "theta_heavy": {
+  "n": 97834,
+  "mae": 3.1075941387473396,
+  "rmse": 5.769036962313867
+ },
+ "dphi_all_wrapped": {
+  "n": 134658,
+  "mae": 37.699948679105866,
+  "rmse": 65.36411063927946
+ },
+ "dphi_heavy_wrapped": {
+  "n": 67108,
+  "mae": 24.258785476872227,
+  "rmse": 50.787377343684405
+ },
+ "dphi_heavy_linear_v1_definition": {
+  "n": 67108,
+  "mae": 24.30686779365449,
+  "rmse": 50.95750515372002
+ },
+ "dphi_heavy_rotatable_ref": {
+  "n": 40328,
+  "mae": 38.67786128385049,
+  "rmse": 64.71050038186803
+ },
+ "dphi_heavy_rigid_ref": {
+  "n": 26780,
+  "mae": 2.5451002959977167,
+  "rmse": 12.559193300374531
+ }
+}

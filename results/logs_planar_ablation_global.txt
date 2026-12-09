@@ -1,0 +1,22 @@
+Using device: cuda
+Configuration loaded from: config/config.yaml
+Loaded model from runs/x_stereo_ln/checkpoints/best_model.pt
+  Vocabulary size: 70
+  Max bonds: 7
+50 molecules
+100 molecules
+150 molecules
+200 molecules
+250 molecules
+300 molecules
+350 molecules
+400 molecules
+450 molecules
+500 molecules
+                    n  rmsd_heavy_median  rmsd_heavy_mean  rmsd_all_median  connectivity_ok_frac  bond_outlier_frac_mean  clash_free_frac  fragments_ok_frac  planarity_ok_frac  valid_all_frac  time_s_median  arom_subst_dev_median  dE_relax200_median  n_failed
+method                                                                                                                                                                                                                                                             
+dft_reference     500           0.000000         0.000000         0.000000                 1.000                0.000000            0.994              1.000              0.986           0.980            NaN               0.056172                 NaN         0
+etkdg             500           1.228426         1.345617         1.746654                 0.950                0.001611            0.954              0.954              0.998           0.902       0.004591               0.000054            0.501294         0
+etkdg_mmff        500           1.214965         1.327020         1.758367                 0.956                0.000309            0.958              0.956              0.992           0.942       0.009925               0.035473            0.342055         0
+gc3d_v2_full      500           1.372924         1.637750         1.901639                 0.966                0.001707            0.964              1.000              0.978           0.952       0.093977               0.004776            1.309984         0
+gc3d_v2_noplanar  500           1.373751         1.631292         1.915358                 0.958                0.004571            0.978              1.000              0.854           0.820       0.107189               0.141229            0.967424         0

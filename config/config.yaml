@@ -1,10 +1,35 @@
-# Configuration for Stereochemistry-Aware 3D Reconstruction GCN
+# GraphChem3D: settings of the final model (training run `graphchem3d`, src/experiments/run_matrix.py).
+# Every other training run is this file + the settings listed in run_matrix.py; the `original` run sets every
+# old flag back (the first submission's training). Reconstruction: src/reconstruction/pipeline.py, default
+# --pipeline full (placement + refinement), planarity restraint off (--planarity to add it). Pass stereo tags
+# (isomeric SMILES) when known; without them the model gets 0 = unknown handedness.
 
 # Data Configuration
 data:
   # Training folder: Directory containing CSV files to cycle through
   # Each file = 1 epoch, model cycles through all files in the folder
-  train_folder: "B3YLP_Database"
+  train_folder: "Database_final"
+
+  # Fixed CID-level train/val/test split (src/data/make_split.py).
+  # current_fold selects which of the k folds is validation; the test CIDs are
+  # never used in training. Set to null for the legacy per-file shuffle.
+  split_file: "splits/split_seed42.json"
+
+  # Subgraph extraction depth (hops from each bond endpoint). v1 was hard-coded to 1.
+  subgraph_depth: 1
+
+  # Break neighbour-slot ties by graph environment (WL refinement) instead of
+  # atom index, so predictions do not depend on input atom ordering. false = v1.
+  canonical_neighbor_order: true
+
+  # Randomly swap bond endpoints A/B during training (p=0.5). In the raw data A is
+  # always the heavier atom, but reconstruction queries both orientations. false = v1.
+  random_orientation: true
+
+  # Order graph-equivalent neighbours (same element, bond order and WL rank, e.g.
+  # the H of a CH3) by azimuth instead of atom index, so their Δφ labels are not
+  # a coin flip. 'index' = v1. (PLAN.md F32)
+  tie_order: "azimuth"
 
   # K-Fold Cross-Validation for train/val split
   # Splits data into k folds, uses one fold for validation (no train/val overlap)
@@ -24,10 +49,10 @@ data:
 
   # Number of dataloader workers for parallel data loading (0 to disable)
   # Recommend: 4-8 for multi-core CPUs
-  num_workers: 4
+  num_workers: 8
 
   # Prefetch factor: batches to prefetch per worker
-  prefetch_factor: 1
+  prefetch_factor: 4
 
   # Chunk size for CSV streaming (rows per chunk)
   chunk_size: 10000
@@ -38,7 +63,12 @@ data:
 
   # Element vocabulary file (txt format, one element per line)
   # If not present, will be created by scanning data files
-  elements_txt: "elements.txt"
+  elements_txt: "config/elements.txt"
+
+  # Stereo input (R2.8, F9): handedness of A / B in the model's slot order where RDKit finds a real
+  # tetrahedral stereocentre and the slot order is untied; the mirror-invariant Δφ loss is switched off
+  # there. At inference from chiral tags (MolGraph.set_stereo_from_mol). false = stereo-free (f_prior).
+  stereo_input: true
 
   # Maximum molecules to scan when creating vocabulary (for speed)
   max_molecules_for_vocab: 100000
@@ -68,15 +98,40 @@ model:
   # Bond type embedding dimension
   bond_embedding_dim: 128
 
-  # Chirality-aware node features: append a signed tetrahedral-volume scalar (+1/-1/0)
-  # to each atom's embedding so the model can distinguish R from S enantiomers.
-  # Disable (false) only when loading a checkpoint trained without this feature.
+  # Chirality scalar input (filled by data.stereo_input). v1 had this on, but no code ever
+  # populated it (the model always received zeros, F9).
   use_chirality: true
+
+  # Torsion head: predicts the dihedral a0-A-B-b0 about each bond as (cos, sin).
+  # Off by default: on val the torsion rung (g_torsion) gave worse heavy-atom RMSD
+  # than f_prior (+0.10 Å paired, n=300) at equal validity (PLAN.md §1b). Kept
+  # reachable for the ablation; loss.torsion_* only apply when this is true.
+  use_torsion: false
+
+  # Bond length = r(A) + r(B) + bounded learned correction, with learnable
+  # per-element radii initialised from covalent radii. Symmetric in A/B and
+  # robust for rare elements. false = v1 Softplus head. (PLAN.md F33)
+  distance_prior: true
+  # tanh = correction bounded to ±0.5 Å (can saturate and get stuck, F36);
+  # linear = unbounded correction. Missing in old checkpoints → tanh.
+  distance_correction: linear
+  # batch = BatchNorm after ReLU (dead channels amplify unusual inputs ×300/layer in eval, F37);
+  # layer = LayerNorm per atom. Missing in old checkpoints → batch.
+  norm: layer
 
 # Training Configuration
 training:
-  # Number of cycles through all files
-  num_epochs: 5
+  # Number of cycles through all files (upper bound; early stopping usually ends
+  # training first). v1 used 5, which with the per-file scheduler (F29) left
+  # rare bond types (C-Cl, C-S, C-Si) unfitted even on the training set.
+  num_epochs: 10
+
+  # 'epoch': validate once per epoch on the whole val fold; scheduler, early
+  # stopping and best_model.pt all use that number. 'per_file' = v1 behaviour
+  # (validates on the current file's val molecules after every file; the
+  # losses are not comparable across files and the plateau scheduler drove
+  # the LR to ~0 within 60 of 100 iterations — PLAN.md F29).
+  validation_mode: "epoch"
 
   # Resume from checkpoint (set to null or path to checkpoint file)
   # Example: "checkpoints/best_model.pt"
@@ -89,26 +144,31 @@ training:
   # Learning rate
   learning_rate: 0.001
 
-  # L2 weight decay for regularization
+  # Optimizer. 'adamw': decoupled weight decay, none on embeddings / radii /
+  # biases / norms. 'adam' = v1: coupled L2 on everything, which under Adam drives
+  # the embeddings of rare elements toward 0 (C–Cl error 0.26 Å; PLAN.md F35).
+  optimizer: "adamw"
+
+  # Weight decay (decoupled with adamw)
   weight_decay: 0.002
 
   # Gradient clipping max norm
   grad_clip: 1.0
 
-  # Early stopping patience (epochs without improvement)
-  early_stopping_patience: 80
+  # Early stopping patience (epochs without improvement; v1: 80 *files*)
+  early_stopping_patience: 8
 
   # Validate every N epochs
   validate_every: 1
 
-  # Learning rate scheduler: 'plateau', 'step', 'cosine', or null
-  lr_scheduler: "plateau"
+  # Learning rate scheduler: 'plateau', 'step', 'cosine', or null.
+  # cosine: 1e-3 → eta_min over num_epochs (T_max defaults to num_epochs). Chosen
+  # in short tests on val (results/quick_check/); v1 used plateau stepped per file.
+  lr_scheduler: "cosine"
 
-  # LR scheduler parameters
+  # LR scheduler parameters (plateau would use factor / patience / mode)
   lr_scheduler_params:
-    factor: 0.7      # Reduce LR by this factor
-    patience: 2      # Epochs without improvement before reducing LR
-    mode: "min"      # Optimize for minimum loss
+    eta_min: 1.0e-5
 
 # Loss Function Weights
 loss:
@@ -121,6 +181,23 @@ loss:
   # Individual angular geometry component weights (all normalized and equal)
   theta_weight: 1.0     # Polar angle (degrees) [0, 180°]
   phi_weight: 1.0       # Relative azimuthal difference (degrees) [0, 360°]
+
+  # Δφ loss form: linear (v1, not periodic) | wrapped (periodic L1) | cosine (1-cos)/2
+  phi_loss: "wrapped"
+
+  # Weight of the periodic torsion loss (only used when model.use_torsion: true)
+  torsion_weight: 0.1
+
+  # Symmetry-aware torsion loss: min over dihedrals to graph-equivalent
+  # reference atoms (e.g. the 3 H of a CH3). With false, the label is the
+  # dihedral to an arbitrarily chosen one of them (~31% of single heavy-atom
+  # bonds in val are affected; PLAN.md F31).
+  torsion_symmetric: true
+
+  # Mirror-invariant Δφ loss: per centre, min over the label and its mirror image
+  # (360° − Δφ for all slots). A stereo-free graph does not fix the handedness of
+  # a centre's neighbour arrangement. false = v1. (PLAN.md F32)
+  phi_mirror: true
   
 # Checkpointing
 checkpointing:

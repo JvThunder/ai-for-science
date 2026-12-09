@@ -1,0 +1,13 @@
+\code{v1\_exact} & reproduces v1 training & 0.0160 & 2.51 & 20.28 & 0.783 & 0.947 & 0.947 & 1.45 \\
+\code{a\_train} & fixed LR schedule, validation, AdamW & 0.0110 & 2.02 & 18.94 & 0.877 & 0.950 & 0.917 & 1.39 \\
+\code{b\_orient} & + random A/B swap & 0.0101 & 2.02 & 21.64 & 0.913 & 0.943 & 0.933 & 1.40 \\
+\code{c\_wrapped} & + periodic $\Delta\phi$ loss & 0.0115 & 2.02 & 19.19 & 0.893 & 0.950 & 0.917 & 1.38 \\
+\code{d\_canonical} & + canonical neighbour slots & 0.0140 & 2.03 & 18.69 & 0.927 & 0.973 & 0.957 & 1.39 \\
+\code{e\_mirror} & + mirror-invariant $\Delta\phi$ & 0.0118 & 2.00 & 2.65 & 0.847 & 0.947 & 0.903 & 1.40 \\
+\code{f\_prior} & + distance prior & 0.0065 & 2.02 & 2.82 & 0.947 & 0.977 & 0.970 & 1.39 \\
+\midrule
+\code{g\_torsion} & f + torsion head (not adopted) & 0.0063 & 2.01 & 2.72 & 0.930 & 0.957 & 0.960 & 1.46 \\
+\midrule
+\code{n\_layernorm\_linear} & f + LayerNorm, linear corr. (no stereo) & 0.0061 & 2.01 & 2.49 & 0.960 & 0.983 & 0.973 & 1.41 \\
+\code{x\_stereo} & f + stereo input & 0.0072 & 2.02 & 2.76 & 0.917 & 0.983 & 0.973 & 1.38 \\
+\rowcolor{NavyBlue!8}\code{x\_stereo\_ln} & f + stereo + LayerNorm, linear corr. & 0.0061 & 2.00 & 2.49 & 0.947 & 0.980 & 0.967 & 1.40 \\

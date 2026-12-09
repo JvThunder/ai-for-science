@@ -1,0 +1,37 @@
+Using device: cuda
+Configuration loaded from: config/config.yaml
+Loaded model from runs/x_stereo_ln/checkpoints/best_model.pt
+  Vocabulary size: 70
+  Max bonds: 7
+50 molecules
+100 molecules
+150 molecules
+200 molecules
+250 molecules
+[16:15:25] UFFTYPER: Unrecognized atom type: Se2+2 (0)
+[16:15:25] UFFTYPER: Unrecognized atom type: Se2+2 (0)
+300 molecules
+350 molecules
+400 molecules
+450 molecules
+500 molecules
+550 molecules
+[16:16:20] UFFTYPER: Warning: hybridization set to SP3 for atom 2
+[16:16:20] UFFTYPER: Warning: hybridization set to SP3 for atom 2
+600 molecules
+650 molecules
+700 molecules
+750 molecules
+[16:16:52] UFFTYPER: Unrecognized atom type: Zn+2 (0)
+[16:16:52] UFFTYPER: Unrecognized atom type: Zn+2 (0)
+800 molecules
+850 molecules
+900 molecules
+950 molecules
+                 n  rmsd_heavy_median  rmsd_heavy_mean  rmsd_all_median connectivity_ok_frac  bond_outlier_frac_mean  clash_free_frac fragments_ok_frac planarity_ok_frac valid_all_frac  time_s_median  arom_subst_dev_median  dE_relax200_median  n_failed
+method                                                                                                                                                                                                                                                      
+dft_reference  957           0.000000         0.000000         0.000000              0.99582                0.003326         0.992685          0.998955          0.988506       0.972832            NaN               0.057430                 NaN         0
+etkdg          956           1.132374         1.245046         1.644713             0.947699                0.005626         0.957113          0.951883          0.995816       0.895397       0.005098               0.000082            0.491590         1
+etkdg_mmff     956           1.094245         1.209977         1.616830             0.955021                0.006997         0.957113          0.955021          0.986402       0.927824       0.010370               0.034102            0.219349         1
+gc3d_v2_full   957           1.370539         1.704176         1.909710             0.943574                0.007414         0.952978               1.0          0.954023       0.934169       0.102117               0.005366            1.052914         0
+gc3d_v2_p1     957           2.144528         2.376041         2.643574             0.133751                0.053490         0.352142               1.0          0.888192       0.105538       0.030804               0.028122            2.373565         0

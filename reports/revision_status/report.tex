@@ -1,0 +1,717 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{fontspec}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,tabularx,longtable,array}
+\usepackage{graphicx}
+\usepackage[dvipsnames,table]{xcolor}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{titlesec}
+\usepackage{tcolorbox}
+\hypersetup{colorlinks=true,linkcolor=NavyBlue,urlcolor=NavyBlue}
+\setlist{itemsep=2pt,topsep=3pt}
+\titleformat{\section}{\large\bfseries\color{NavyBlue}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.6em}{}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\ok}{\textcolor{ForestGreen}{\textbf{works}}}
+\newcommand{\no}{\textcolor{BrickRed}{\textbf{does not}}}
+\newcommand{\meh}{\textcolor{Bittersweet}{\textbf{no gain}}}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\usepackage{fancyvrb}
+\newtcolorbox{keybox}[1]{colback=NavyBlue!4,colframe=NavyBlue!60,title=#1,fonttitle=\bfseries,boxrule=0.6pt}
+\renewcommand{\arraystretch}{1.15}
+
+\title{\textbf{GraphChem3D revision: status report}\\[2pt]
+\large What was fixed in the code, what was tried, what works, and what to do next}
+\author{Code-side revision notes (J.~Cheminformatics, major revision)}
+\date{8 December 2026 (updated with test run, ladder and leakage audit; first version 7 December)}
+
+\begin{document}
+\maketitle
+
+\begin{keybox}{Summary (updated 8 December)}
+\begin{enumerate}[leftmargin=*]
+\item \textbf{The v1 results cannot be trusted as published.} The split was random per run, the evaluation tables
+  included training molecules, the learning rate collapsed early so models were under-trained, and the figures and
+  timings used only the first reconstruction phase. All of this is fixed.
+\item \textbf{New default model (8 Dec): \code{x\_stereo\_ln}.} The previous model (\code{f\_prior}) plus
+  \emph{stereochemistry as an input} and LayerNorm with a linear distance correction (fixes the stuck-distance bug F36/F37).
+  On val: handedness at stereocentres 49\%\,$\to$\,99.9\%, distance error 0.0065\,$\to$\,0.0059\,\AA{}, badly wrong bonds
+  23\,$\to$\,4, azimuth error 2.71\,$\to$\,2.38$^\circ$.
+\item \textbf{The linear reconstruction (v2) is now reliable.} A sign error in the aromatic-planarity restraint let
+  rings fold; with signed cis/trans targets, v2 validity on val rose 0.83\,$\to$\,0.94 (0.87\,$\to$\,0.95 for
+  \code{f\_prior}), with RMSD unchanged. v2 now produces \emph{more} valid structures than ETKDG (0.96 vs 0.92 on val).
+\item \textbf{How GraphChem3D is better than ETKDG} (comparisons now use the linear v2 construction, not GC3D+DG):
+  bond lengths 3.5$\times$ and angles 1.7$\times$ more accurate, more valid structures, near-linear scaling
+  ($B^{1.06}$ vs $B^{3.3}$; ETKDG times out at 2,000 bonds). \textbf{Not better:} RMSD/conformation (ETKDG 1.08 vs
+  1.21\,\AA{} median) and speed on drug-sized molecules (ms vs $\sim$0.1\,s).
+\item \textbf{Training ladder rescored} (\S\ref{sec:ladder}): every rung, including the two stereo rungs, scored with the current
+  v2 on the same 300 val molecules. Each adopted change makes local predictions more correct and validity rises 0.78\,$\to$\,0.95;
+  median RMSD stays 1.38--1.46\,\AA{} on every rung (set by torsions).
+\item \textbf{Checked and rejected:} larger angle-loss weights (distances get worse), 20 instead of 10 epochs (no gain), and
+  starting placement at the graph centre (paired RMSD $+0.07$\,\AA).
+\item \textbf{Leakage audit} (\S\ref{sec:leak}): split, training and reconstruction are clean. 26 test molecules (2.7\%)
+  duplicate a training molecule under another ID; removing them changes nothing (RMSD 1.42\,$\to$\,1.45, paired gap $+0.44$).
+\item \textbf{Test set (third use, approved, 8 Dec), \code{x\_stereo\_ln} + linear v2:} valid 0.93 (ETKDG 0.89,
+  ETKDG+MMFF 0.93); bond MAE 0.0074 vs 0.0229\,\AA{}; RMSD 1.42 vs 1.21\,\AA{} median (paired $+0.43$, CI 0.35--0.51).
+  The val picture holds.
+\item \textbf{Open:} the full benchmark on an idle machine, the figures, CV of the new default, and the DFT pilot.
+\end{enumerate}
+\end{keybox}
+
+\tableofcontents
+\newpage
+
+%=====================================================================
+\section{How the method works (intuition first)}
+GraphChem3D never predicts Cartesian coordinates. For every bond A--B it looks at the local graph around the bond
+and predicts three \emph{local} quantities that do not depend on how the molecule is rotated:
+\begin{itemize}
+\item the bond length $r$;
+\item for each neighbour of A (and of B), the bond angle $\theta$ to that neighbour;
+\item the \emph{relative azimuth} $\Delta\phi$: how far around the bond axis each neighbour sits relative to the previous one.
+\end{itemize}
+A 3D structure is then assembled from these local pieces. The appeal is locality: each prediction only needs a small
+neighbourhood, so the cost should grow roughly linearly with molecule size, which is the paper's case for polymers.
+
+Two facts drive everything below:
+\begin{enumerate}
+\item \textbf{Local geometry is learnable; torsions mostly are not.} Bond lengths and angles are almost fixed by the
+  bonded neighbourhood. The rotation about a single bond (torsion) is not: a stereo-free graph admits several low-energy
+  torsions, and the DFT structure is just one of them. So a model can be near-perfect locally and still have
+  $\sim$1.2\,\AA{} RMSD to one particular DFT conformer. ETKDG has exactly the same limitation.
+\item \textbf{Errors accumulate when you place atoms one by one.} Building a chain atom by atom from local predictions
+  lets small errors add up, and rings may fail to close. This is why the reconstruction step mattered more than the model.
+\end{enumerate}
+
+%=====================================================================
+\section{What was fixed in the training code}
+Each row is a bug found by reading or testing the code (IDs are the findings in \code{PLAN.md} \S1). Old behaviour stays
+available behind a config flag, so v1 numbers can still be reproduced (\code{run\_matrix --only v1\_exact}).
+
+\subsection{Data and splits}
+{\small\begin{tabularx}{\textwidth}{@{}P{1.1cm}LLP{3.8cm}@{}}
+\toprule
+ID & Problem & Why it mattered & Fix \\
+\midrule
+F1 & Train/val split seeded with Python \code{hash(filename)}, which changes every process. & Every run had a different split; ``deterministic CV'' was not true. & Fixed CID split file \code{splits/}\allowbreak\code{split\_seed42.json} (test + 5 folds). \\
+F2/F25 & v1 evaluation looped over \emph{all} CSVs. Table~1 count (62,407 aromatic C--C) equals the whole dataset's count. & Published accuracy tables include training molecules (leakage). & Test-only \code{local\_metrics.py}. \\
+F20 & Bond endpoint A was \emph{always} the heavier atom in training, but reconstruction queries both orientations. & Half of all queries out of distribution (C--H predicted 1.42\,\AA{} when H comes first). & Random A/B swap (\code{data.}\allowbreak\code{random\_orientation}). \\
+F8 & Neighbour-slot ties broken by atom index. & Output depended on atom numbering. & Weisfeiler--Lehman canonical ranks (\code{data.}\allowbreak\code{canonical\_}\allowbreak\code{neighbor\_order}). \\
+F9/F19 & ``Chirality'' feature on, but never filled in (always zero). & Claimed feature did nothing. & \textbf{Now a real input} (8 Dec, \S\ref{sec:stereo}): handedness of real stereocentres. \\
+F31 & Torsion label used an arbitrary one of several equivalent atoms (e.g.\ 3 H of CH$_3$). & 31\% of heavy single-bond torsion labels were noise. & Labels for all equivalent atoms; loss takes the minimum. \\
+F32 & $\Delta\phi$ handedness is not defined by a stereo-free graph (mirror images equally valid). & Models picked a mirror mode at random; label-based $\Delta\phi$ error looked like 24--38$^\circ$. & Mirror-invariant loss (\code{loss.phi\_mirror}) and metric. \\
+\bottomrule
+\end{tabularx}}
+
+\subsection{Loss and optimisation}
+{\small\begin{tabularx}{\textwidth}{@{}P{1.1cm}LLP{3.8cm}@{}}
+\toprule
+F3 & $\Delta\phi$ loss was linear: $359^\circ$ vs $1^\circ$ counted as $358^\circ$ apart. & Wrong gradients near 0/360. & Periodic loss (\code{loss.phi\_loss}). \\
+F29 & Validation, LR scheduler and ``best model'' ran after \emph{every file} (1/20 of data), on different molecules each time. & LR fell from $10^{-3}$ to $\approx0$ within 60 of 100 iterations; v1 models were badly under-trained. & Validate per epoch on the whole val fold; cosine schedule. \\
+F30 & Logged val distance MAE compared every prediction with every target in the batch. & Reported 0.20\,\AA{}; true 0.020\,\AA{}, so problems were invisible in logs. & Fixed. \\
+F13 & Logged ``$\theta$ MAE'' was actually unwrapped $\Delta\phi$. & Misleading logs. & Fixed. \\
+F35 & Adam with \emph{coupled} weight decay on all parameters. & Rare-element embeddings decayed to zero (learned Br radius 1.20 $\to$ 0.09\,\AA{}); C--Cl, C--S 0.25\,\AA{} too short. & AdamW, no decay on embeddings, radii, biases, norms. \\
+\bottomrule
+\end{tabularx}}
+
+\subsection{Model}
+{\small\begin{tabularx}{\textwidth}{@{}P{1.1cm}LLP{3.8cm}@{}}
+\toprule
+F33 & Element identity of the terminal atom weakly represented. & Halogen bonds collapsed to similar lengths. & Distance prior: $d = r_A + r_B +$ learned correction, radii initialised from covalent radii (\code{model.}\allowbreak\code{distance\_prior}). \\
+F37 & BatchNorm after ReLU: channels that never fire in training have running variance $\approx0$, so in eval an unusual input is multiplied by $\approx300$ per layer. & Activations $1\to3.6\times10^7$ over 5 layers on e.g.\ HCl salts, azides; shows up as F36. & \code{model.norm: layer} (LayerNorm). \textbf{In the default model since 8 Dec.} \\
+F36 & Consequence of F37: bounded correction saturates, e.g.\ every azide N=N predicted at exactly 1.870\,\AA{} (true 1.15). & 23 of 67,802 val bonds badly wrong (2.8\% of the MAE). & Fixed by F37 + linear correction (default since 8 Dec): 23\,$\to$\,4 bonds. \\
+F38 & $\Delta\phi = 360\cdot\mathrm{sigmoid}(z)$ can collapse to the boundary in epoch 1 and never recover. & Seen once (one LayerNorm run). & Not fixed; a periodic (cos, sin) output would remove it. Check val $\Delta\phi$ after epoch 1. \\
+\bottomrule
+\end{tabularx}}
+
+\subsection{Hygiene and reproducibility}
+\begin{itemize}
+\item Checkpoints now store vocabulary and architecture; the loader uses the checkpoint's own config (F14, F24). The released v1
+  checkpoint cannot be reloaded (its 60-element vocabulary file is lost) and is retired.
+\item Crashed runs used to exit with code 0 and be marked done (F34); the final model was always written to one fixed path (F17);
+  missing dependency \code{imageio} (F21); broken import paths in the figure scripts (F22); PTFE builder produced a diradical (F23).
+\item \code{global\_eval --split val} always used fold 1, so CV models of other folds would have been scored on their own
+  training data. It now reads the fold from the checkpoint. This was caught before any CV result was used.
+\end{itemize}
+
+%=====================================================================
+\section{What was fixed in reconstruction and evaluation}
+\begin{itemize}
+\item \textbf{F4: torsions were random.} Phase~1 measured each azimuth from an arbitrary frame axis, never from atoms
+  already placed. The rewritten \code{reconstruct\_v2.py} anchors every azimuth to placed neighbours. It also computes all
+  bond predictions once, batched (F7: v1 rebuilt the whole graph for every bond, $O(B^2)$).
+\item \textbf{F5/F6: figures and timings used Phase~1 only.} The refinement described in the paper was never called. The new
+  pipeline always includes refinement, and the timing covers every phase.
+\item \textbf{Validity checks calibrated on DFT structures} (connectivity, bond-length outliers from a data-derived table,
+  clashes, fragments, aromatic planarity), so that the reference structures themselves pass.
+\item \textbf{Metrics beyond RMSD:} bond and angle error of the final structure, rigid-fragment RMSD, dRMSD, TFD, and RMSD
+  split by number of rotatable bonds. RMSD to one DFT conformer mostly measures torsions that the graph does not determine.
+\item \textbf{Planarity restraint with signed targets (8 Dec).} The restraint $\sin^2\tau$ on aromatic dihedrals has two
+  minima, $0^\circ$ and $180^\circ$; starting from a badly placed ring, the refinement could slide into the wrong one and fold
+  the ring (polystyrene: two ring atoms 1.29\,\AA{} apart in every repeat unit). Each dihedral now gets its target from the
+  graph (cis if both outer atoms are in a common ring with the bond, or both outside it; trans otherwise), which DFT
+  confirms for 14,671 of 14,677 dihedrals. Weight 0.1 is now on by default in v2 as well.
+\item \textbf{F39:} per-bond metrics were computed with plain bond types for every model, so the rich-bond-type model was
+  scored with wrong inputs (its reconstructions were fine). Fixed. The quick-check script called the refinement
+  without the planarity restraint; it now matches the real pipeline.
+\item \textbf{Fair same-molecule timing benchmark} (R1.17): every method in its own process, one thread each, warm-up excluded,
+  3 repeats, timeouts recorded at the size they happened, peak memory, quality reported next to time.
+\end{itemize}
+
+%=====================================================================
+\section{What was tried: works and does not}
+All choices below were made on the \textbf{validation} split (fold 1; 300 molecules unless stated). ``Noise'' means the
+difference is within run-to-run variation (same config retrained: RMSD difference 0.000, 95\% CI $\pm0.03$\,\AA{}).
+
+The training changes were tested as a ladder, one change per rung; the ladder, rescored with the current
+reconstruction and with the stereo rungs added, has its own section (\S\ref{sec:ladder}).
+\label{sec:old-ladder}Before the planarity fix (5 Dec, same 300 molecules) the ladder read, RMSD / valid: \code{v1\_exact} 1.45 / 0.68,
+\code{a\_train} 1.41 / 0.78, \code{b\_orient} 1.37 / 0.83, \code{c\_wrapped} 1.39 / 0.84, \code{d\_canonical} 1.36 / 0.83,
+\code{e\_mirror} 1.43 / 0.53, \code{f\_prior} 1.36 / 0.88, \code{g\_torsion} 1.45 / 0.89.
+
+\subsection{Everything else}
+\begin{longtable}{@{}P{4.3cm}P{1.8cm}P{9.4cm}@{}}
+\toprule
+Idea & Verdict & Evidence (val unless stated) \\
+\midrule
+\endhead
+AdamW + cosine + epoch validation & \ok & distance MAE 0.017$\to$0.007\,\AA{}, C--Cl 0.079$\to$0.010\,\AA{}, $\theta$ 2.57$\to$2.01$^\circ$. \\
+Mirror-invariant $\Delta\phi$ loss & \ok & mirror-invariant $\Delta\phi$ 18--23$^\circ\to$ 2.8--2.9$^\circ$. \\
+Distance prior & \ok & needed together with AdamW; restores validity lost at \code{e\_mirror}. \\
+GC3D bounds in ETKDG + refine (\textbf{GC3D+DG}) & \ok & valid 0.98, planar 1.00 (ETKDG 0.92); RMSD 1.245 vs 1.279. Headline pipeline until 8 Dec; now optional (\code{--pipeline dg}). \\
+Aromaticity from RDKit perception in the planarity term & \ok & fixes Kekul\'e-written rings (furan, pyridone); valid 0.92$\to$0.98. \\
+Numpy refinement with analytic gradients & \ok & identical results, 121$\to$46\,ms per molecule. Fast setting (2$\times$50 iterations) 25\,ms, same quality. \\
+GC3D v2 + MMFF & \ok & test valid 0.96, RMSD 1.23; defined after the first test run, so reported as an extra method. \\
+LayerNorm + linear correction (F37 fix) & \ok & bonds $>0.3$\,\AA{} wrong: 23$\to$4; distance MAE 0.0065$\to$0.0059. Default since 8 Dec (with stereo input). \\
+Stereo input (8 Dec) & \ok & handedness at stereocentres 49\%$\to$99.9\%; v2: stereo reproduced 0.44 without tags $\to$ 0.94 with tags, median RMSD on stereo molecules 1.57 (no tags)$\to$1.38\,\AA{} (tags). \\
+Signed planarity restraint in v2 (8 Dec) & \ok & v2 valid 0.83$\to$0.94 (\code{x\_stereo\_ln}), 0.87$\to$0.95 (\code{f\_prior}); rings planar 0.87$\to$0.98; RMSD unchanged. \\
+Uncertainty heads (Laplace, detached) & \ok\ (diagnostic) & calibrated (90\% intervals cover 90--93\%); largest predicted $\sigma$ flags invalid structures with AUROC 0.94 (after F37 fix 0.77; oracle 0.84); found F36/F37. \\
+\midrule
+Regression torsion head & \no & +0.10\,\AA{} RMSD; torsion restraints lower validity 0.83$\to$0.65. \\
+Binned torsion head (72$\times5^\circ$) in reconstruction & \no & head itself is good (top bin within 15$^\circ$: 0.75) but as a restraint valid 0.960$\to$0.927. ETKDG's torsion knowledge is better. \\
+Expected-cosine torsion loss & \no & collapses to one bin (entropy 0.005), as predicted. \\
+Unbounded distance correction alone & \no & exposed F37: some distances $-3\times10^5$\,\AA. \\
+Chunk assembly (rigid pieces + joints) & \no & RMSD +0.27\,\AA{} vs GC3D+DG; not faster at these sizes. \\
+Uncertainty-scaled DG bounds & \meh & 16 settings: valid 0.980--0.983 vs 0.983 with fixed tolerances. \\
+Planarity restraint in plain v2, unsigned ($\sin^2\tau$) & \meh & superseded: it could itself fold rings; the signed version above works. \\
+Stereo input without the F37 fix (\code{x\_stereo}) & \no & handedness fixed, but 124 bonds stuck at $r_A+r_B+0.5$\,\AA{} (F36): DG validity 0.99$\to$0.95. \\
+Larger angle-loss weight (4, 8, 16 vs 2) & \no & distance MAE 0.0065$\to$0.0069--0.0078\,\AA; angles within noise ($\Delta\phi$ best 2.66 vs 2.82$^\circ$); validity not better. \\
+Start placement at the graph centre (midpoint of the diameter) instead of the highest-degree atom & \no & paired RMSD $+0.07$\,\AA{} (CI 0.00--0.15) after refinement, $+0.10$ before; valid 0.937 vs 0.930 (noise). Worse on large molecules ($+0.18$\,\AA). \code{--start center} kept for reference. \\
+20 instead of 10 epochs & \meh & 0.0061$\to$0.0059\,\AA, $\Delta\phi$ 2.49$\to$2.45$^\circ$ (below noise); v2 valid 0.950 both. Training has converged (R1.14). \\
+Rich bond typing, deeper subgraphs (2/3 hops) & \meh & better local angles ($\Delta\phi$ 2.8$\to$2.5$^\circ$), reconstruction unchanged. \\
+Larger model / more data & \meh & errors flat for hidden 64--256 and 25--100\% data: not capacity- or data-limited. \\
+ETKDG start + NN refine & \meh & same quality as GC3D+DG, 34\,ms; simpler but not better. \\
+Multiple conformers (best of 10) & \meh & all methods 0.65--0.68\,\AA{}: GC3D does not choose better conformers; it makes each one more valid. \\
+\bottomrule
+\end{longtable}
+
+%=====================================================================
+\section{Changes on 8 December: the current model and pipeline}
+\label{sec:stereo}
+All numbers in this section are on the \textbf{validation} split (fold 1); the test run of this setup is in \S\ref{sec:test}.
+
+\subsection{Stereochemistry as an input}
+\textbf{Intuition.} L- and D-alanine have the same atoms and bonds; they differ only in handedness, like left and right
+hands. A graph without stereo tags cannot say which one is meant, so the model had to guess at every stereocentre (it was
+right 49\% of the time), and the mirror-invariant loss stopped punishing that unavoidable guess. Chemists always specify
+this (isomeric SMILES, InChI), and ETKDG takes it as input, so it is a natural input for GraphChem3D too.
+
+\textbf{What is fed in.} For a real tetrahedral stereocentre (as perceived by RDKit) one number on the atom: $+1$ or $-1$,
+the sign of $(\mathbf r-\mathbf c)\cdot[(\mathbf s_0-\mathbf c)\times(\mathbf s_1-\mathbf c)]$, i.e.\ whether the first two
+neighbour slots turn clockwise or anticlockwise around the reference bond, in the model's own slot order (R/S would need CIP
+rules the model does not use). $0$ = not a stereocentre or unknown, so a graph without tags behaves as before. In training it
+comes from the DFT geometry; at inference from the chiral tags (\code{@}/\code{@@}). Where two neighbours are identical in the
+graph the slot order is not defined, and no input is given (same rule in training and inference). The mirror-invariant loss
+is switched off where the handedness is known.
+
+\textbf{Checks} (\code{tests/test\_stereo\_parity.py}): tag-derived input equals the DFT geometry for 849 of 852 cases, and
+training labels equal inference inputs for 291 of 294; all mismatches are one strongly distorted centre. D- and L-alanine
+from SMILES both come out with the right handedness through v2.
+
+\textbf{Data caveat for the paper:} the CSVs have no isomeric SMILES, so the tags were derived from the DFT geometry
+(equivalent information to PubChem's isomeric SMILES). Cis/trans double bonds (E/Z) are given to ETKDG but are not yet a
+model input.
+
+\subsection{Model: \code{f\_prior} vs the new default \code{x\_stereo\_ln}}
+Same data, split, epochs and loss; one fold-1 training run each (whole val fold, 67,802 bonds).
+\begin{center}\small
+\resizebox{\textwidth}{!}{\begin{tabular}{@{}lccccc@{}}
+\toprule
+Model & Dist.\ MAE (\AA) & Bonds off $>0.3$\,\AA & $\theta$ MAE & $\Delta\phi$ MAE\textsuperscript{a} & Right handedness \\
+\midrule
+\code{f\_prior} (previous) & 0.0065 & 23 & 2.12$^\circ$ & 2.71$^\circ$ & 49\% \\
+\code{x\_stereo} (+ stereo) & 0.0072 & 124 & 2.17$^\circ$ & 2.66$^\circ$ & 99.6\% \\
+\textbf{\code{x\_stereo\_ln}} (+ stereo, LayerNorm, linear corr.) & \textbf{0.0059} & \textbf{4} & \textbf{2.03}$^\circ$ & \textbf{2.38}$^\circ$ & \textbf{99.9\%} \\
+\bottomrule
+\end{tabular}}\\[2pt]
+{\footnotesize \textsuperscript{a}mirror-invariant, atoms without stereo input. At stereocentres, scored against the true
+handedness: 61$^\circ$ (\code{f\_prior}) vs 5$^\circ$ (\code{x\_stereo\_ln}).}
+\end{center}
+\code{x\_stereo} shows why the two changes go together: stereo alone fixed handedness but this run hit the stuck-distance bug
+(F36/F37; e.g.\ every bad N--N at exactly 1.879\,\AA{} $= r_A+r_B+0.5$), unrelated to stereo (44\% of the bad bonds are in stereo
+molecules, base rate 39\%). With LayerNorm and an unbounded correction it disappears.
+
+\subsection{GraphChem3D (linear v2) vs ETKDG}
+Comparisons now use GraphChem3D's own linear construction (placement + refinement), not GC3D+DG, which reuses ETKDG's
+machinery and cannot scale better than it.
+
+\textbf{Local geometry of the final structures vs DFT} (500 val molecules; every method scored on the structure it outputs):
+\begin{center}\small
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+Method & \multicolumn{2}{c}{Bond MAE (\AA)} & \multicolumn{2}{c}{Angle MAE ($^\circ$)} & Frag.\ RMSD & dRMSD & TFD \\
+& all & heavy & all & heavy & median (\AA) & median (\AA) & median \\
+\midrule
+ETKDG & 0.0229 & 0.0295 & 3.08 & 3.42 & 0.097 & 0.546 & 0.232 \\
+ETKDG + MMFF94 & 0.0081 & 0.0110 & \textbf{1.50} & \textbf{1.74} & \textbf{0.060} & \textbf{0.544} & \textbf{0.193} \\
+\textbf{GraphChem3D v2} & \textbf{0.0066} & \textbf{0.0102} & 1.77 & 2.48 & 0.074 & 0.753 & 0.257 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Whole molecules} (300 val molecules, split by whether they contain a stereo element; stereo tags given to both
+methods or to neither):
+\begin{center}\small
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+& & \multicolumn{3}{c}{Without stereo element ($n=177$)} & \multicolumn{3}{c}{With stereo element ($n=123$)} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}
+Method & Tags & Valid & RMSD med & & Valid & RMSD med & Stereo right \\
+\midrule
+ETKDG & no & 0.921 & \textbf{1.08} & & 0.919 & \textbf{1.43} & 0.49 \\
+GraphChem3D v2 & no & \textbf{0.966} & 1.21 & & \textbf{0.943} & 1.57 & 0.44 \\
+ETKDG & yes & 0.927 & \textbf{1.07} & & 0.910 & \textbf{1.28} & \textbf{1.00} \\
+GraphChem3D v2 & yes & \textbf{0.960} & 1.22 & & \textbf{0.927} & 1.38 & 0.94 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{keybox}{{How GraphChem3D is better than ETKDG, and how it is not}}
+\textbf{Better:} bond lengths 3.5$\times$ and angles 1.7$\times$ closer to DFT; rigid parts closer (0.074 vs 0.097\,\AA);
+more valid structures (0.96 vs 0.92); near-linear scaling ($B^{1.06}$ vs $B^{3.3}$, ETKDG times out at 2,000 bonds,
+preliminary); needs only the bond graph. ETKDG builds from generic, table-based geometry; GraphChem3D predicts each bond's
+geometry from its chemical neighbourhood, and only ever looks at local neighbourhoods.\\[3pt]
+\textbf{Not better:} overall shape (RMSD 1.21 vs 1.08\,\AA{} median, TFD 0.257 vs 0.232): torsions are not fixed by the graph and
+ETKDG's crystal-derived torsion preferences beat v2's defaults; stereo reproduced 0.94 vs 1.00 with tags; drug-sized
+molecules take $\sim$0.1\,s vs a few ms. ETKDG+MMFF still has the best angles and conformations at millisecond cost.
+\end{keybox}
+
+\subsection{Planarity restraint on vs off}
+\label{sec:planar}
+\textbf{What it is.} An extra term in the v2 refinement: for every aromatic bond, the atoms attached on both sides should lie in
+the ring plane, either on the same side (cis, $0^\circ$) or opposite (trans, $180^\circ$), decided from the ring membership in the
+graph. Weight 0.1, read from the bond graph only. \textbf{Why it was added.} Without it, each angle and azimuth restraint is
+satisfied locally but nothing ties the whole ring system into one plane, so substituents and fused rings can tilt.
+Same 500 val molecules, same model (\code{x\_stereo\_ln}), no stereo tags:
+\begin{center}\small
+\resizebox{\textwidth}{!}{\begin{tabular}{@{}lccccccccc@{}}
+\toprule
+Method & Valid & Rings planar & Connected & Clash-free & RMSD med (\AA) & Bond MAE (\AA) & Angle MAE heavy & Frag.\ RMSD & dRMSD \\
+\midrule
+GraphChem3D v2, planarity \textbf{on} (default) & \textbf{0.952} & \textbf{0.978} & 0.966 & 0.964 & 1.373 & \textbf{0.0068} & 2.62$^\circ$ & \textbf{0.077} & 0.757 \\
+GraphChem3D v2, planarity \textbf{off} & 0.820 & 0.854 & 0.958 & \textbf{0.978} & 1.374 & 0.0073 & \textbf{2.58}$^\circ$ & 0.122 & 0.708 \\
+\midrule
+ETKDG & 0.902 & 0.998 & 0.950 & 0.954 & 1.228 & 0.0229 & 3.42$^\circ$ & 0.097 & 0.546 \\
+ETKDG + MMFF94 & 0.942 & 0.992 & 0.956 & 0.958 & 1.215 & 0.0081 & 1.74$^\circ$ & 0.060 & 0.544 \\
+\bottomrule
+\end{tabular}}
+\end{center}
+\textbf{Paired} (per molecule): off $-$ on: valid $-0.132$ (CI $-0.166$ to $-0.098$), RMSD $-0.006$\,\AA{} (CI $-0.030$ to 0.017,
+no difference). v2 $-$ ETKDG validity: $+0.050$ (CI 0.020 to 0.082) with the restraint, $-0.082$ (CI $-0.124$ to $-0.042$) without.
+
+\textbf{Reading.} The restraint does one thing: it keeps aromatic systems flat (rings planar 0.85\,$\to$\,0.98), and that is
+what turns v2 from \emph{less} valid than ETKDG (0.82 vs 0.90) into \emph{more} valid (0.95). Overall shape (RMSD) does not move.
+Without it, the failures are almost all planarity (15\% of molecules vs 2\%); connectivity and clashes are similar. The
+restraint uses no information beyond the bond graph (aromaticity is perceived from bond orders, ring membership from the
+graph), so it is a fair part of the method; it is reported as a separate step so readers can see its effect.
+Rigid fragments are closer to DFT with it (0.077 vs 0.122\,\AA). Data: \code{results/global/val/}\allowbreak\code{x\_stereo\_ln\_planar\_ablation},
+\code{results/structure/val/}\allowbreak\code{x\_stereo\_ln\_planar\_ablation}. Not run on test (would be a fourth use).
+
+\subsection{What each method needs as input}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}Lccc@{}}
+\toprule
+Needs & GraphChem3D v2 & ETKDG & MMFF94 \\
+\midrule
+Elements, bonds, bond orders & yes & yes & yes \\
+Consistent charges and valences (RDKit sanitisation) & no & yes & yes \\
+Aromaticity and hybridisation perception & no\textsuperscript{b} & yes & yes \\
+Force-field atom types ($\sim$99 MMFF types) & no & no & yes \\
+Element coverage & seen in training (70) & most elements & $\sim$11 + ions \\
+A starting 3D structure & no & no & yes (optimiser) \\
+\bottomrule
+\end{tabularx}\\[2pt]
+{\footnotesize \textsuperscript{b}the planarity restraint uses RDKit ring perception when available, and is skipped otherwise.}
+\end{center}
+MMFF94 is a classical force field (springs for bonds and angles, torsion terms, van der Waals, electrostatics) fitted to
+quantum chemistry; it polishes a structure but cannot build one. On the 957 test molecules every method ran on every molecule.
+
+\subsection{Examples}
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{examples_val.png}
+\caption{Validation molecules at the 25/50/75/95th size percentile (fixed rule), superimposed on DFT. v1 = v1 training recipe
+with the original placement-only code (\code{runs/v1\_exact}; the released v1 model has an older architecture this code cannot
+load). v2 = \code{x\_stereo\_ln}, linear construction, stereo tags given. An interactive version with polymers and every metric
+table: \code{results/examples/examples\_3d.html}.}
+\end{figure}
+
+%=====================================================================
+\section{The training ladder, rung by rung}
+\label{sec:ladder}
+\textbf{Why a ladder.} v1 differs from the current model in about ten ways. If all are changed at once, nobody can say which change
+helped. So each rung retrains the model with \emph{one} more change than the rung before (same data, split, fold, 10 epochs), and is
+scored the same way: per-bond errors on the whole val fold (67,802 bonds), and whole-molecule reconstruction of the same 300 val
+molecules with the \emph{current} linear v2 (signed planarity restraint, no stereo tags, so every rung gets the same input). The old
+ladder numbers (\S\ref{sec:old-ladder}) used v2 before the planarity fix; they are superseded by this table.
+Each rung below has the same four parts: the problem, its intuition, the change (config flag), and what it did.
+
+\begin{center}\small
+\resizebox{\textwidth}{!}{\begin{tabular}{@{}llccccccc@{}}
+\toprule
+& & \multicolumn{3}{c}{Per bond (val fold, 67,802 bonds)} & \multicolumn{4}{c}{Reconstruction, linear v2 (300 val molecules)} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-9}
+Rung & Adds & Dist.\ MAE (\AA) & $\theta$ MAE ($^\circ$) & $\Delta\phi$ MAE\textsuperscript{a} ($^\circ$) & Valid & Rings planar & Clash-free & RMSD med (\AA) \\
+\midrule
+% rows generated by src/analysis/ladder_table.py (ladder_table.tex)
+\code{v1\_exact} & reproduces v1 training & 0.0160 & 2.51 & 20.28 & 0.783 & 0.947 & 0.947 & 1.45 \\
+\code{a\_train} & fixed LR schedule, validation, AdamW & 0.0110 & 2.02 & 18.94 & 0.877 & 0.950 & 0.917 & 1.39 \\
+\code{b\_orient} & + random A/B swap & 0.0101 & 2.02 & 21.64 & 0.913 & 0.943 & 0.933 & 1.40 \\
+\code{c\_wrapped} & + periodic $\Delta\phi$ loss & 0.0115 & 2.02 & 19.19 & 0.893 & 0.950 & 0.917 & 1.38 \\
+\code{d\_canonical} & + canonical neighbour slots & 0.0140 & 2.03 & 18.69 & 0.927 & 0.973 & 0.957 & 1.39 \\
+\code{e\_mirror} & + mirror-invariant $\Delta\phi$ & 0.0118 & 2.00 & 2.65 & 0.847 & 0.947 & 0.903 & 1.40 \\
+\code{f\_prior} & + distance prior & 0.0065 & 2.02 & 2.82 & 0.947 & 0.977 & 0.970 & 1.39 \\
+\midrule
+\code{g\_torsion} & f + torsion head (not adopted) & 0.0063 & 2.01 & 2.72 & 0.930 & 0.957 & 0.960 & 1.46 \\
+\midrule
+\code{n\_layernorm\_linear} & f + LayerNorm, linear corr. (no stereo) & 0.0061 & 2.01 & 2.49 & 0.960 & 0.983 & 0.973 & 1.41 \\
+\code{x\_stereo} & f + stereo input & 0.0072 & 2.02 & 2.76 & 0.917 & 0.983 & 0.973 & 1.38 \\
+\rowcolor{NavyBlue!8}\code{x\_stereo\_ln} & f + stereo + LayerNorm, linear corr. & 0.0061 & 2.00 & 2.49 & 0.947 & 0.980 & 0.967 & 1.40 \\
+\midrule
+ETKDG (same 300 molecules) & & & & & 0.920 & & & 1.28 \\
+\bottomrule
+\end{tabular}}\\[2pt]
+{\footnotesize \textsuperscript{a}mirror-invariant (F32): the handedness of a centre that the graph does not determine is not counted as an error.
+Run-to-run noise (same config retrained): RMSD $\pm0.03$\,\AA, valid $\pm0.02$. \code{results/quick\_check\_ladder.csv}.}
+\end{center}
+
+\textbf{The pattern in one sentence.} Each rung makes the local predictions more correct and the structures more often valid
+(0.78\,$\to$\,0.95); the median RMSD stays at 1.38--1.46\,\AA{} on every rung, because it is set by torsions, which no rung changes.
+
+\subsection*{\code{v1\_exact}: the v1 recipe, retrained}
+\textbf{What it is.} The original training code with the original settings (Adam with weight decay, per-file validation,
+ReduceLROnPlateau, 5 epochs), but on the fixed split so that it can be compared. It is the baseline every rung is measured against.
+\textbf{Result.} Distance error 0.016\,\AA{} and valid 0.78. Its $\Delta\phi$ error looks like 20$^\circ$, but most of that is
+the mirror ambiguity (see \code{e\_mirror}), not a real error.
+
+\subsection*{\code{a\_train}: train properly (F29, F35)}
+\textbf{Problem.} v1 validated after every one of the 20 data files, each time on a different set of molecules, and fed that number
+to the learning-rate scheduler. Different molecules give losses that go up and down for no reason, so the scheduler saw ``no
+improvement'' again and again and cut the learning rate to almost zero after 60 of 100 file passes: the model stopped learning early.
+Separately, Adam with weight decay pulled every parameter towards zero at a fixed rate; parameters that receive a gradient only
+rarely (the embeddings of rare elements such as Cl, Br, S) were shrunk to almost nothing.
+\textbf{Intuition.} Like a thermostat reading a different room each time: it reacts to noise, not to the temperature.
+\textbf{Change.} Validate once per epoch on the whole val fold; cosine learning-rate schedule over 10 epochs; AdamW with no decay on
+embeddings, biases and norms (\code{training.validation\_mode: epoch}, \code{optimizer: adamw}, \code{lr\_scheduler: cosine}).
+\textbf{Result.} Distance error 0.016\,$\to$\,0.011\,\AA, C--Cl 0.059\,$\to$\,0.026\,\AA, $\theta$ 2.51\,$\to$\,2.02$^\circ$, valid
+0.78\,$\to$\,0.88. The single largest step of the ladder.
+
+\subsection*{\code{b\_orient}: random bond direction (F20)}
+\textbf{Problem.} In the data, the first atom of every bond (A) is always the heavier one, but reconstruction asks about each bond in
+both directions. Half of the questions at use time were of a kind never seen in training (C--H asked as H--C came out at 1.42\,\AA).
+\textbf{Change.} Swap A and B with probability 0.5 in training (\code{data.random\_orientation}).
+\textbf{Result.} Distance 0.011\,$\to$\,0.010\,\AA, valid 0.88\,$\to$\,0.91. A small gain here; it mattered more with the old
+placement-only pipeline, which used both directions directly.
+
+\subsection*{\code{c\_wrapped}: angles are periodic (F3)}
+\textbf{Problem.} $\Delta\phi$ is an angle around the bond axis, so 359$^\circ$ and 1$^\circ$ are 2$^\circ$ apart; the v1 loss
+counted them as 358$^\circ$ apart and pushed predictions the long way round.
+\textbf{Change.} Loss on the wrapped difference (\code{loss.phi\_loss: wrapped}).
+\textbf{Result.} Correct by construction; on its own within noise (valid 0.91\,$\to$\,0.89, RMSD 1.40\,$\to$\,1.38). C--Cl error
+halved (0.025\,$\to$\,0.012\,\AA), probably because large wrong gradients no longer disturbed the shared layers.
+
+\subsection*{\code{d\_canonical}: neighbour order from the graph, not the file (F8)}
+\textbf{Problem.} The model predicts an angle per neighbour ``slot''. Which neighbour went into which slot depended on atom numbering in
+the file; renumbering the same molecule changed the prediction.
+\textbf{Intuition.} The answer should not depend on how someone happened to number the atoms.
+\textbf{Change.} Slots ordered by element, bond order and a Weisfeiler--Lehman rank (a fingerprint of each atom's surroundings)
+(\code{data.canonical\_neighbor\_order}); checked by \code{tests/test\_permutation\_invariance.py}.
+\textbf{Result.} Valid 0.89\,$\to$\,0.93, rings planar 0.95\,$\to$\,0.97. Distance error went up (0.012\,$\to$\,0.014\,\AA), which is
+undone two rungs later; the real gain is that the predictions are now well defined.
+
+\subsection*{\code{e\_mirror}: do not punish an unanswerable question (F32)}
+\textbf{Problem.} Around a tetrahedral atom, a graph without stereo information does not say whether the neighbours run clockwise
+or anticlockwise; both mirror images are the same graph. The labels contain whichever one the DFT structure happened to have,
+so about half the $\Delta\phi$ labels at such centres look ``wrong'' by 120$^\circ$ to any model.
+\textbf{Intuition.} Asking ``left hand or right hand?'' from a description that does not say: the best answer is either, and a
+loss that punishes one of them teaches the model to hedge between them.
+\textbf{Change.} Score $\Delta\phi$ against the label and its mirror image and take the smaller error; equivalent neighbours (e.g.\ the
+three H of CH$_3$) ordered by azimuth (\code{loss.phi\_mirror}, \code{data.tie\_order: azimuth}).
+\textbf{Result.} Real $\Delta\phi$ error 18.7\,$\to$\,2.65$^\circ$: the model was always this good, the metric could not show it. Validity
+fell (0.93\,$\to$\,0.85): with the old prior-free distance head this rung had the worst clashes; the next rung restores it.
+
+\subsection*{\code{f\_prior}: start bond lengths from chemistry (F33)}
+\textbf{Problem.} After the A/B swap the model has to recognise the element at either end. For rare elements it could not do
+this well, so halogen bonds came out with similar lengths (Cl 1.48 $>$ Br 1.41 $>$ I 1.37\,\AA, wrong order).
+\textbf{Intuition.} A chemist starts from covalent radii (C--Cl $\approx$ 0.76 + 0.99\,\AA) and corrects for the environment.
+Let the model do the same, so it only has to learn the small correction.
+\textbf{Change.} $d = r_A + r_B + \text{correction}$, with learnable per-element radii started at the covalent radii
+(\code{model.distance\_prior}).
+\textbf{Result.} Distance error 0.012\,$\to$\,0.0065\,\AA{} (halved), valid 0.85\,$\to$\,0.95, clash-free 0.90\,$\to$\,0.97. This
+was the default model until 8 Dec.
+
+\subsection*{\code{g\_torsion}: predict torsions too (not adopted)}
+\textbf{Idea.} The remaining error is in torsions (rotation about single bonds), so predict them as well.
+\textbf{Change.} An extra head predicting the dihedral, with a loss that accepts any of the equivalent atoms (F31)
+(\code{model.use\_torsion}).
+\textbf{Result.} Per-bond errors unchanged, but RMSD worse (1.39\,$\to$\,1.46; the earlier paired comparison gave
+$+0.10$\,\AA, CI 0.02--0.18) and validity not better. The graph does not determine the torsion, so the head learns an average that
+fits no conformer. \textbf{Not adopted.}
+
+\subsection*{\code{n\_layernorm\_linear}: fix the stuck-distance bug, without stereo (F36, F37)}
+\textbf{Problem.} BatchNorm keeps a running estimate of each channel's spread. Channels that almost never fire in training get a
+spread near zero, and at use time an unusual input that does fire one is divided by that near-zero number: $\times300$ per
+layer. The bounded correction $0.5\tanh(\cdot)$ then saturates, and the bond comes out at exactly $r_A + r_B + 0.5$\,\AA{} (every
+azide N=N at 1.870\,\AA, true 1.15).
+\textbf{Change.} LayerNorm, which normalises each atom by itself and has no stored statistics, plus an unbounded correction
+(\code{model.norm: layer}, \code{model.distance\_correction: linear}).
+\textbf{Result.} Badly wrong bonds 23\,$\to$\,4, distance 0.0065\,$\to$\,0.0061\,\AA, $\Delta\phi$ 2.82\,$\to$\,2.49$^\circ$, valid
+0.95\,$\to$\,0.96. This rung is the control: it shows what the norm fix does alone, so the stereo rungs can be read separately.
+
+\subsection*{\code{x\_stereo}: tell the model the handedness (R1, F9, F32)}
+\textbf{Problem.} \code{e\_mirror} made the model stop being punished for not knowing handedness, but it still did not know it:
+at real stereocentres it was right 49\% of the time, a coin flip.
+\textbf{Intuition.} Instead of forgiving the unanswerable question, give the answer as input when it is known, as chemists do
+with @/@@ in a SMILES. When it is not known the input is 0 and the model behaves as before.
+\textbf{Change.} One number per real stereocentre, $\pm1$ = which way its first two neighbour slots turn
+(\code{data.stereo\_input}, \code{model.use\_chirality}); the mirror-invariant loss is off where it is known (details in
+\S\ref{sec:stereo}).
+\textbf{Result.} Handedness 49\,$\to$\,99.6\%. But this run hit the BatchNorm bug (124 badly wrong bonds; distance 0.0072\,\AA;
+valid 0.92) --- unrelated to stereo, which is why the next rung combines both fixes.
+
+\subsection*{\code{x\_stereo\_ln}: stereo + the norm fix (current default)}
+\textbf{Change.} \code{x\_stereo} plus LayerNorm and the linear correction (= \code{config/config.yaml}).
+\textbf{Result.} The best per-bond numbers of the ladder (distance 0.0061\,\AA, $\theta$ 2.00$^\circ$, $\Delta\phi$ 2.49$^\circ$), handedness
+99.9\%, valid 0.947. Without tags (this table) it reconstructs like \code{n\_layernorm\_linear}, as it should. With tags the
+stereo of the structures goes from 0.44 to 0.94 correct and the RMSD on molecules with stereocentres drops 1.57\,$\to$\,1.38\,\AA{}
+(\S\ref{sec:stereo}): stereo input helps exactly where it carries information.
+
+\textbf{What the ladder does not show.} No rung lowers the median RMSD below noise. The ladder fixed \emph{correctness} (each change
+removes a real error) and \emph{validity}, not the conformation, which the graph does not determine.
+
+%=====================================================================
+\section{Results}
+\subsection{Test set (957 molecules): current default \code{x\_stereo\_ln} + linear v2}
+\label{sec:test}
+Run on 8 Dec 2026, the \textbf{third} use of the test set (approved by the user; see box). Every method ran on every
+molecule; ``tags'' = stereo tags derived from the DFT geometry, given to GraphChem3D and to ETKDG.
+\begin{center}
+\small\begin{tabular}{@{}llcccccc@{}}
+\toprule
+Method & Tags & RMSD med & Valid & Stereo right & Bond MAE (\AA) & Angle MAE & Time \\
+\midrule
+v1 pipeline (Phase 1) & no & 2.17 & 0.10 & -- & -- & -- & 0.03\,s \\
+\textbf{GraphChem3D v2} & no & 1.42 & \textbf{0.931} & -- & \textbf{0.0074} & 1.97$^\circ$ & 0.10\,s \\
+ETKDG & no & \textbf{1.21} & 0.891 & -- & 0.0229 & 3.08$^\circ$ & 0.005\,s \\
+ETKDG + MMFF94 & no & \textbf{1.20} & \textbf{0.931} & -- & 0.0084 & \textbf{1.50}$^\circ$ & 0.010\,s \\
+\midrule
+\textbf{GraphChem3D v2} & yes & 1.37 & \textbf{0.934} & 0.92 & & & 0.10\,s \\
+ETKDG & yes & 1.13 & 0.895 & \textbf{1.00} & & & 0.005\,s \\
+ETKDG + MMFF94 & yes & \textbf{1.09} & 0.928 & \textbf{1.00} & & & 0.010\,s \\
+\bottomrule
+\end{tabular}\\[2pt]
+{\footnotesize Bond and angle MAE: final structures vs DFT, all atoms (heavy atoms: v2 0.0113\,\AA{} / 2.81$^\circ$, ETKDG
+0.0292 / 3.41, ETKDG+MMFF 0.0115 / 1.71). Rigid fragments: v2 0.074, ETKDG 0.092, ETKDG+MMFF 0.058\,\AA; dRMSD 0.78 / 0.57 / 0.55;
+TFD 0.29 / 0.26 / 0.23. ETKDG with tags failed on 1 molecule. Phase 1 = placement only, i.e.\ how v1 built structures.}
+\end{center}
+\textbf{Paired per-molecule RMSD, v2 $-$ ETKDG:} $+0.43$\,\AA{} (95\% bootstrap CI 0.35 to 0.51; v2 better on 36\%) without
+tags, $+0.46$\,\AA{} (0.38 to 0.55; 32\%) with tags. \textbf{Local model accuracy on test} (all 957 molecules): distance
+0.0060\,\AA{} (\code{f\_prior} 0.0066), $\theta$ 2.03$^\circ$ (2.13), mirror-invariant $\Delta\phi$ 2.60$^\circ$ (2.96).
+
+\textbf{Reading.} The val picture holds on test. GraphChem3D's linear construction gives the most accurate local geometry
+of the methods that build a structure from scratch (bond lengths 3$\times$ closer to DFT than ETKDG, angles 1.6$\times$) and
+more valid structures than ETKDG (0.93 vs 0.89, equal to ETKDG+MMFF). Its overall shape is clearly worse (+0.43\,\AA{}
+median RMSD), because torsions are not determined by the graph and ETKDG's torsion knowledge is better than v2's.
+Stereo tags help both methods; GraphChem3D reproduces 92\% of stereo elements vs 100\% for ETKDG, which enforces them.
+
+\textbf{Earlier test runs (previous model \code{f\_prior}, 6 Dec):} v2 without planarity restraint RMSD 1.41, valid 0.84;
+GC3D+DG 1.24 / 0.97 (paired vs ETKDG $+0.018$\,\AA, CI $-0.001$ to 0.037). GC3D+DG remains reachable (\code{--pipeline dg})
+but is no longer the headline method: it reuses ETKDG's embedding and cannot scale better than ETKDG.
+
+\textbf{Full validation fold (1,722 molecules, no test use):} GC3D+DG vs ETKDG RMSD $+0.004$\,\AA{} (CI $-0.012$ to 0.018),
+validity $+0.072$. 5-fold CV of \code{f\_prior} with plain v2 (before the planarity restraint): RMSD 1.36 $\pm$ 0.05, valid
+0.83 $\pm$ 0.02. CV of \code{x\_stereo\_ln} has not been run (needs approval).
+
+\begin{keybox}{Test-set use (must be disclosed in the paper)}
+The test set has been used three times: (1) 6~Dec, \code{f\_prior} with plain v2 (and \code{v1\_exact}); (2) 6~Dec, after
+redesigning reconstruction \emph{on val only}, GC3D+DG; (3) 8~Dec, the current default \code{x\_stereo\_ln} with linear v2,
+chosen on val after the stereo input, the F37 fix and the signed planarity restraint (user-approved). GC3D v2+MMFF was
+defined after (1) and is reported as an additional method. The timing benchmark also contains 40 test molecules. No
+further test use is planned; any further change must be chosen on val and disclosed as a fourth use if it is run on test.
+\end{keybox}
+
+\subsection{Leakage audit (8 Dec)}
+\label{sec:leak}
+Checked for the current setup (\code{x\_stereo\_ln} + linear v2); script \code{src/}\allowbreak\code{analysis/}\allowbreak\code{leakage\_audit.py}.
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}P{4.4cm}P{1.6cm}L@{}}
+\toprule
+Check & Result & Detail \\
+\midrule
+CID overlap between test, val, train & clean & 0 shared CIDs; membership only from \code{splits/split\_seed42.json}. \\
+Training / model selection touches test & clean & training reads train and val folds only; \code{best\_model.pt} chosen on val loss. \\
+Reconstruction reads DFT geometry & clean & v2 uses only the bond graph; ring and aromaticity perception without coordinates; no start or result is chosen by comparing with DFT. \\
+Thresholds of the validity checks & clean & bond reference from non-test molecules; clash and planarity thresholds from fold-0 DFT structures. \\
+Same molecule under two CIDs & \textbf{found} & 26 of 957 test molecules (2.7\%) have the same 2D graph as a training molecule, 18 of them the same structure (PH$_3$, NH$_3$, CH$_4$, H$_2$, fluorobenzene, DOPA, \ldots). Without them: v2 RMSD 1.42$\to$1.45, valid 0.931$\to$0.933, paired v2$-$ETKDG $+0.43\to+0.44$\,\AA{}, distance MAE 0.00595$\to$0.00597\,\AA. Conclusions unchanged. \\
+Stereo tags & disclose & the ``tags'' rows use handedness and E/Z read from the DFT geometry (the CSVs have no isomeric SMILES), for both methods. The per-bond test metrics use the same tags. The ``no tags'' rows use none. \\
+Element vocabulary & minor & built from all CSVs (symbols only, no geometry). Li and Zn occur only in test, so their embeddings are untrained. \\
+Choices made after a test run & disclose & three test uses (box above). Every model and pipeline change was chosen on val. The switch of headline pipeline from GC3D+DG to linear v2 came after the second test run; it was made for scaling, and it lowers the headline result (RMSD 1.24$\to$1.42). \\
+Reuse of the same 300 val molecules & caveat & many decisions on the same val subset make val numbers slightly optimistic; the test numbers are the clean estimate. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+For the paper: either dedupe by InChIKey in a new split (would need retraining) or report the duplicate-free test subset as
+a sensitivity check (list in \code{splits/}\allowbreak\code{test\_duplicates\_of\_train\_fold1.csv}).
+
+\subsection{Timing and scaling (preliminary)}
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{benchmark_prelim.png}
+\caption{Preliminary benchmark (7 Dec, model \code{f\_prior}, v2 before the planarity fix), CPU, one thread, identical
+molecules for every method (another user's job was running, so not paper-grade). Must be re-run with the current setup. (a) Time vs bonds with exponents fitted from 250 bonds up; $\times$ = timeout at 300\,s.
+(b) Working memory. (c) Polymer quality (MMFF energy per atom after 200 steps; open = invalid).
+(d) Drug-sized test molecules: time vs RMSD. GC3D+DG is timed on drug-sized molecules only.}
+\end{figure}
+
+\begin{center}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+& ETKDG & ETKDG+MMFF & GC3D v2 & GC3D v2 speed-up \\
+\midrule
+$\sim$250 bonds & 0.3--1.2\,s & 1.3--2.5\,s & 0.37--0.65\,s & 0.5--2.6$\times$ \\
+$\sim$1,000 bonds & 65--101\,s & 116--162\,s & 1.5--2.5\,s & 28--67$\times$ \\
+$\sim$2,000 bonds & timeout ($>$300\,s) & timeout & 3.1--4.9\,s & $>$60$\times$ \\
+Exponent (95\% CI) & 3.34 [2.97, 3.83] & 3.07 [2.82, 3.36] & 1.06 [0.94, 1.19] & \\
+Polymer validity & 0.54 & 1.00 & 0.96 & \\
+\bottomrule
+\end{tabular}
+\end{center}
+Drug-sized molecules: ETKDG 4\,ms, ETKDG+MMFF 10\,ms, GC3D+DG 89\,ms, GC3D v2 121\,ms. So: \textbf{for small molecules ETKDG is faster
+(all are milliseconds); for chains above $\sim$250 bonds GC3D v2 is the practical option.} GC3D+DG uses ETKDG's embedding
+internally and therefore cannot scale better than ETKDG; it is the small-molecule mode only.
+
+%=====================================================================
+\section{The story for the paper}
+\begin{itemize}
+\item \textbf{Claim:} from the bond graph alone (plus stereo tags when known), GraphChem3D builds structures with
+  bond lengths 3$\times$ and angles 1.6$\times$ closer to DFT than ETKDG, more often valid (test 0.93 vs 0.89), in time that
+  grows almost linearly with size: the only method tested that finishes polymers of 2,000 bonds within minutes.
+\item \textbf{Stereochemistry:} now a real input (the v1 chirality option never had an effect); with tags, stereocentres
+  come out right 92\% of the time on test in the linear construction (ETKDG 100\%) (R2.8).
+\item \textbf{Not claimed:} better conformers than ETKDG (test RMSD 1.42 vs 1.21\,\AA, paired $+0.43$; TFD favours ETKDG), or speed on
+  drug-sized molecules.
+\item \textbf{Honest limitations:} torsions are not determined by the graph (shared with ETKDG); E/Z not yet a model input;
+  tags in the data come from DFT geometries; validity rule flags H$_2$ for every method; three test uses and 2.7\% duplicate
+  test molecules (both disclosed, \S\ref{sec:leak}).
+\item \textbf{Pipeline (decided 8 Dec):} linear v2 is the default (\code{--pipeline v2}); GC3D+DG stays reachable as
+  \code{--pipeline dg}/\code{auto} for the SI, not as the headline method.
+\end{itemize}
+
+%=====================================================================
+\section{What to do next}
+\subsection{Decisions already taken}
+\begin{itemize}
+\item \textbf{Default model (8 Dec): \code{runs/x\_stereo\_ln}} = \code{config/config.yaml} (\code{f\_prior} + stereo input +
+  LayerNorm + linear distance correction). \code{f\_prior} stays reachable with four flags.
+\item \textbf{Default pipeline: linear v2} (\code{--pipeline v2}); comparisons use it, not GC3D+DG (timing, examples, metric tables).
+\item \textbf{Test set run a third time} for \code{x\_stereo\_ln} + v2 (user-approved, 8 Dec; \S\ref{sec:test}). No further test use planned.
+\item v2 refinement uses the signed planarity restraint (weight 0.1) by default; \code{w\_planar=0} gives the old v2.
+\item 10 epochs and geometry-loss weight 2 are kept (both checked on val).
+\item Test-change experiments use one fold-1 run on val; cross-validation only for what is adopted.
+\item Still out of the main paper: uncertainty heads, torsion heads, chunks (at most SI or ``future work'').
+\end{itemize}
+
+\subsection{Next steps, in order}
+\begin{enumerate}
+\item \textbf{Full benchmark on an idle machine} with the current setup (nothing else running; check \code{nvidia-smi} and
+  \code{top}). Timeout 1,800\,s, sizes up to 16,000 bonds, CPU then GPU:\\
+\begin{Verbatim}[fontsize=\footnotesize,xleftmargin=0pt]
+uv run python -m src.benchmark.run_benchmark \
+    --checkpoint runs/x_stereo_ln/checkpoints/best_model.pt \
+    --device cpu --threads 1 --out results/benchmark/cpu
+uv run python -m src.benchmark.plot results/benchmark/cpu/benchmark.csv \
+    --out results/benchmark/cpu
+\end{Verbatim}
+  Then the same with \code{--device cuda}. Expect several hours.
+\item \textbf{5-fold CV of the adopted model} (needs approval; about 20\,min per fold).
+\item \textbf{Regenerate Figs.~4 and 5} with the final model and pipeline (example scripts and \code{src/}\allowbreak\code{analysis/}\allowbreak\code{example\_gallery.py}).
+\item \textbf{Regenerate every table (main + SI) from scripts}, one command each, written into the README. Report all categories.
+\item \textbf{DFT settings pilot on the HPC} (R2.2, R2.4): 151 test molecules prepared in \code{pilot\_dft/};
+  run with \code{QE\_PROFILE=revision}, then \code{dft\_settings\_pilot compare}.
+\item \textbf{Optional:} E/Z as a model input for v2; scaffold and size-extrapolation splits; downstream relaxation cost.
+\end{enumerate}
+
+\subsection{Blocked on the original authors}
+\begin{itemize}
+\item 9,691 molecules in the paper vs 9,566 in the CSVs (F15); the selection funnel PubChemQC $\to$ submitted $\to$ converged (R1.6).
+\item The atom-correspondence script and its cost (R1.7); QE output files for a CPU budget.
+\item PubChemQC B3LYP geometries for the PBE vs B3LYP comparison (R1.6, R2.3).
+\end{itemize}
+
+\subsection{Rules to keep}
+\begin{itemize}
+\item Choose on val; test once, at the end, and disclose every use.
+\item Timings: same machine, idle, CPU and GPU separately, warm-up first, $\ge3$ repeats, every phase included, no extrapolation.
+\item No git commits unless agreed; source files use CRLF line endings, preserve them.
+\item Keep \code{PLAN.md} (findings F1--F40, change log with every number) and \code{TODO.md} updated.
+\end{itemize}
+
+%=====================================================================
+\section{How to explain this to a colleague (talking points)}
+\begin{enumerate}
+\item \textbf{``Were the old results wrong?''} Partly. The evaluation leaked training data and the models were under-trained
+  because of an LR schedule bug. The idea was fine; the measurements were not. Every number is now regenerated cleanly.
+\item \textbf{``Is the model good?''} Locally, yes: bond lengths are more accurate than both ETKDG and MMFF. Global RMSD is
+  limited by torsions the graph does not determine, and ETKDG has the same limit.
+\item \textbf{``Does it rely on ETKDG?''} Not any more. The headline method is GraphChem3D's own linear construction
+  (placement + refinement). The variant that feeds our bounds into ETKDG (GC3D+DG) is kept as an option for the SI; it
+  cannot scale better than ETKDG.
+\item \textbf{``Could the test numbers be leaked?''} Audited: no split overlap, no test data in training or model choice,
+  reconstruction reads only the graph. 2.7\% of test molecules duplicate a training molecule; without them nothing changes.
+\item \textbf{``Is it faster?''} Not for small molecules (ETKDG takes milliseconds). For long chains, yes, by a lot, and the
+  measurement is now on the same molecules with quality reported, which is what Reviewer~1 asked for.
+\item \textbf{``How is it better than ETKDG?''} More accurate bonds and angles, more valid structures, and it scales to
+  polymers. ETKDG still finds conformations closer to DFT and is faster on small molecules.
+\item \textbf{``What is new since the first revision draft?''} Stereochemistry is a real input; the stuck-distance bug is
+  fixed in the default model; a sign problem in the planarity restraint was found and fixed, which made the linear
+  reconstruction more valid than ETKDG.
+\item \textbf{``What did not work?''} Predicting torsions with the network (worse than ETKDG's knowledge), assembling rigid
+  chunks, making the model bigger, weighting angles more in the loss, training longer, and starting the build at the graph centre. These are useful negative results.
+\end{enumerate}
+
+\appendix
+\section{Where things are}
+\small\begin{tabularx}{\textwidth}{@{}P{7.4cm}L@{}}
+\toprule
+\code{PLAN.md}, \code{TODO.md},\allowbreak{} \code{AGENTS.md} & findings (F1--F40), full change log with every number, checklist, commands and rules \\
+\code{src/reconstruction/}\code{reconstruct\_v2.py} & v2 pipeline, \code{reconstruct\_dg} (GC3D+DG), refinement \\
+\code{src/evaluation/} & \code{local\_metrics}, \code{global\_eval}, \code{structure\_geometry}, \code{ensemble\_eval}, \code{uncertainty\_eval}, \code{validity} \\
+\code{src/experiments/} & \code{run\_matrix} (all training runs), \code{tune\_dg}, \code{tune\_refine}, \code{quick\_check} \\
+\code{src/benchmark/} & \code{run\_benchmark}, \code{plot} \\
+\code{src/analysis/error\_by\_class.py} & errors by chemistry class \\
+\code{src/analysis/leakage\_audit.py}, \code{ladder\_table.py} & leakage audit; ladder table from \code{results/quick\_check\_ladder.csv} \\
+\code{src/experiments/stereo\_input.py}, \code{tests/test\_stereo\_parity.py} & stereo evaluation and consistency tests \\
+\code{src/analysis/example\_gallery.py}, \code{gallery\_page.py} & example figures, interactive 3D page with all val metrics \\
+\code{runs/<name>/} & every trained model with its exact config \\
+\code{results/\{local,global,structure\}/}\allowbreak\code{\{val,test\}/} & all evaluation outputs (CSV) \\
+\bottomrule
+\end{tabularx}
+
+\medskip
+\noindent\textbf{Reproducing v1:} \code{run\_matrix --only v1\_exact} sets every old-behaviour flag at once
+(linear $\Delta\phi$ loss, no swap, index tie order, per-file validation, Adam + plateau, BatchNorm, tanh correction, \dots);
+\code{--pipeline v1} for the old reconstruction; \code{QE\_PROFILE=v1} for the old DFT inputs.
+\end{document}

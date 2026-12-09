@@ -1,0 +1,72 @@
+[07:13:32] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+[07:13:35] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+Using device: cuda
+Configuration loaded from: config/config.yaml
+Loaded model from runs/f_prior/checkpoints/best_model.pt
+  Vocabulary size: 70
+  Max bonds: 7
+50 molecules
+[07:13:40] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+[07:13:40] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+[07:13:43] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+[07:13:43] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+[07:13:44] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+100 molecules
+[07:13:50] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+[07:13:55] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+150 molecules
+[07:14:06] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+200 molecules
+[07:14:08] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+[07:14:11] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+[07:14:13] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+250 molecules
+[07:14:20] UFFTYPER: Unrecognized atom type: Se2+2 (0)
+[07:14:21] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+[07:14:22] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+[07:14:23] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+300 molecules
+[07:14:31] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+[07:14:31] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+350 molecules
+[07:14:33] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+[07:14:41] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+400 molecules
+[07:14:46] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+450 molecules
+[07:14:53] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+500 molecules
+[07:14:59] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+[07:15:01] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+[07:15:06] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+550 molecules
+[07:15:12] UFFTYPER: Warning: hybridization set to SP3 for atom 2
+[07:15:13] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+600 molecules
+[07:15:21] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+[07:15:25] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+650 molecules
+[07:15:32] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+700 molecules
+[07:15:37] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+[07:15:37] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+[07:15:38] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+[07:15:41] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+[07:15:43] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+750 molecules
+[07:15:44] UFFTYPER: Unrecognized atom type: Zn+2 (0)
+[07:15:45] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+[07:15:45] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+[07:15:51] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+[07:15:53] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+800 molecules
+850 molecules
+[07:16:02] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+[07:16:07] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+900 molecules
+[07:16:11] Conformer generation using a user-provided boundsMat does not work with molecules that have multiple fragments. The boundsMat will be ignored.
+950 molecules
+                 n  rmsd_heavy_median  rmsd_heavy_mean  rmsd_all_median  connectivity_ok_frac  bond_outlier_frac_mean  clash_free_frac  fragments_ok_frac  planarity_ok_frac  valid_all_frac  time_s_median  arom_subst_dev_median  dE_relax200_median  n_failed
+method                                                                                                                                                                                                                                                          
+dft_reference  957           0.000000         0.000000         0.000000              0.995820                0.003326         0.992685           0.998955           0.988506        0.972832            NaN               0.057430                 NaN         0
+gc3d_dg        957           1.236837         1.339306         1.790568              0.982236                0.004706         0.995820           0.987461           1.000000        0.968652       0.122883               0.008628            0.561299         0

@@ -1,0 +1,70 @@
+data:
+  train_folder: Database_final
+  split_file: splits/split_seed42.json
+  subgraph_depth: 1
+  canonical_neighbor_order: true
+  random_orientation: true
+  tie_order: azimuth
+  kfold: 5
+  current_fold: 2
+  max_bonds: 7
+  batch_size: 128
+  num_workers: 4
+  prefetch_factor: 1
+  chunk_size: 10000
+  cache_ram_mb: 2048
+  elements_txt: config/elements.txt
+  max_molecules_for_vocab: 100000
+model:
+  hidden_dim: 128
+  embedding_dim: 128
+  vocab_size: null
+  depth: 5
+  use_bond_types: true
+  num_bond_types: 4
+  bond_embedding_dim: 128
+  use_chirality: false
+  use_torsion: false
+  distance_prior: true
+training:
+  num_epochs: 10
+  validation_mode: epoch
+  resume_checkpoint: null
+  resume_from_latest: false
+  learning_rate: 0.001
+  optimizer: adamw
+  weight_decay: 0.002
+  grad_clip: 1.0
+  early_stopping_patience: 8
+  validate_every: 1
+  lr_scheduler: cosine
+  lr_scheduler_params:
+    eta_min: 1.0e-05
+loss:
+  distance_weight: 1.0
+  geometry_weight: 2.0
+  theta_weight: 1.0
+  phi_weight: 1.0
+  phi_loss: wrapped
+  torsion_weight: 0.1
+  torsion_symmetric: false
+  phi_mirror: true
+checkpointing:
+  checkpoint_dir: runs/cv_f_prior_fold2/checkpoints
+  save_every_n_iterations: 1
+  keep_last_n: 1
+logging:
+  log_dir: runs/cv_f_prior_fold2/logs
+  log_every: 10
+  export_validation_ids: true
+  validation_ids_file: runs/cv_f_prior_fold2/logs/validation_ids.json
+  use_wandb: false
+  wandb_project: stereochem-gcn
+  wandb_entity: null
+  wandb_run_name: null
+  wandb_tags: []
+  wandb_notes: null
+hardware:
+  device: cuda
+  mixed_precision: false
+random_seed: 42

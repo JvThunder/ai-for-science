@@ -34,10 +34,11 @@ from tqdm import tqdm
 import sys
 import os
 import psutil
+import zlib
 
 # Import our geometry utilities
 sys.path.append(os.path.dirname(__file__))
-from geometry import compute_local_geometry, convert_to_relative_azimuthal, get_neighbor_sort_keys
+from geometry import compute_local_geometry, convert_to_relative_azimuthal, get_neighbor_sort_keys, canonical_ranks, dihedral_deg
 
 # Periodic table: atomic number → element symbol (covers common chemistry elements)
 ATOMIC_NUM_TO_SYMBOL: Dict[int, str] = {
@@ -55,6 +56,73 @@ ATOMIC_NUM_TO_SYMBOL: Dict[int, str] = {
 }
 
 GEOMETRY_COLUMN = "DFT_PBE_USPP_Optimized_Geometry"
+
+_FLAG_CACHE: Dict[int, Dict] = {}   # cid -> bond flags (per worker process)
+
+
+def rdkit_bond_flags(elements, bonds_data, n_atoms) -> Dict[Tuple[int, int], Tuple[int, int]]:
+    """(i<j) -> (is_conjugated, is_in_ring) from RDKit; empty if the graph cannot be sanitized."""
+    try:
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+        from src.evaluation.molio import to_rdkit
+        valid = [b for b in bonds_data if b.get('i', n_atoms) < n_atoms and b.get('j', n_atoms) < n_atoms]
+        mol = to_rdkit(elements[:n_atoms], valid)
+    except Exception:
+        mol = None
+    if mol is None:
+        return {}
+    return {(min(b.GetBeginAtomIdx(), b.GetEndAtomIdx()), max(b.GetBeginAtomIdx(), b.GetEndAtomIdx())):
+            (int(b.GetIsConjugated()), int(b.IsInRing())) for b in mol.GetBonds()}
+
+
+_STEREO_CACHE: Dict[int, set] = {}
+
+
+def stereo_centres_from_3d(elements, bonds_data, coords) -> set:
+    """Atoms RDKit assigns as tetrahedral stereocentres (R/S) from the 3D geometry; empty set if the
+    graph cannot be sanitized. Equivalent to the chiral tags of an isomeric SMILES."""
+    try:
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+        from rdkit import Chem
+        from src.evaluation.molio import to_rdkit
+        n = len(coords)
+        valid = [b for b in bonds_data if b.get('i', n) < n and b.get('j', n) < n]
+        mol = to_rdkit(elements[:n], valid, np.asarray(coords, dtype=float))
+        if mol is None:
+            return set()
+        Chem.AssignStereochemistryFrom3D(mol)
+        return {i for i, _ in Chem.FindMolChiralCenters(mol, includeUnassigned=False,
+                                                        useLegacyImplementation=False)}
+    except Exception:
+        return set()
+
+
+def stable_hash(text: str) -> int:
+    """Process-independent hash of a file path (basename only, so it is also
+    independent of where the data folder lives)."""
+    return zlib.crc32(os.path.basename(str(text)).encode("utf-8"))
+
+
+def load_split_cids(split_file: str, split: str, current_fold: int) -> set:
+    """
+    Return the set of CIDs belonging to ``split`` in a split JSON produced by
+    src/data/make_split.py.
+
+    * 'test'  -> held-out test CIDs (never used for training/model selection)
+    * 'val'   -> folds[current_fold]; empty if current_fold == -1
+    * 'train' -> all other folds (all folds if current_fold == -1)
+    """
+    with open(split_file) as f:
+        s = json.load(f)
+    folds = s["folds"]
+    if split == "test":
+        return set(s["test"])
+    if split == "val":
+        return set() if current_fold == -1 else set(folds[current_fold])
+    if split == "train":
+        return {c for k, fold in enumerate(folds) if k != current_fold for c in fold}
+    raise ValueError(f"Unknown split '{split}'")
+
 
 def _pubchem_mapping_has_error(mapping_val) -> bool:
     """Return True if Pubchem_to_xyz_aid_mapping contains the word 'error' (case-insensitive)."""
@@ -382,7 +450,14 @@ class MultiFileStreamingDataset(Dataset):
         split: Optional[str] = None,
         split_seed: int = 42,
         kfold: int = 5,
-        current_fold: int = 0
+        current_fold: int = 0,
+        split_file: Optional[str] = None,
+        canonical_order: bool = False,
+        train_fraction: float = 1.0,
+        random_orientation: bool = False,
+        tie_order: str = 'index',
+        edge_features: str = 'basic',
+        stereo_input: bool = False
     ):
         """
         Initialize multi-file streaming dataset.
@@ -431,6 +506,29 @@ class MultiFileStreamingDataset(Dataset):
         self.kfold = kfold
         self.current_fold = current_fold
 
+        # Fixed CID-level split (see src/data/make_split.py). When given, it
+        # replaces the per-file k-fold shuffle, which used Python's per-process
+        # randomised hash() and was therefore not reproducible across runs.
+        self.split_file = split_file
+        self.canonical_order = canonical_order
+        self.random_orientation = random_orientation
+        # 'index' (v1): tied neighbours in atom-index order; 'azimuth': tied
+        # (graph-equivalent) neighbours ordered by azimuth (F32)
+        self.tie_order = tie_order
+        self.edge_features = edge_features
+        # stereo_input: per query, the handedness (slot_parity) of A and of B if they are stereocentres
+        # (node feature data.chirality), and data.stereo_a / stereo_b so the loss does not mirror there.
+        self.stereo_input = stereo_input
+        self.allowed_cids = (
+            load_split_cids(split_file, split, current_fold)
+            if (split_file and split is not None) else None
+        )
+        # Learning-curve experiments: keep a fixed random fraction of training CIDs
+        if self.allowed_cids is not None and split == 'train' and train_fraction < 1.0:
+            keep = sorted(self.allowed_cids)
+            random.Random(split_seed).shuffle(keep)
+            self.allowed_cids = set(keep[:int(round(train_fraction * len(keep)))])
+
         # Index mapping (lightweight - only counts, not data)
         self.valid_molecule_indices = []  # (chunk_idx, row_in_chunk, bond_count)
         self.total_bonds = 0
@@ -460,6 +558,10 @@ class MultiFileStreamingDataset(Dataset):
                 try:
                     # Always need GEOMETRY_COLUMN for 3D coordinates
                     if GEOMETRY_COLUMN not in row or pd.isna(row[GEOMETRY_COLUMN]):
+                        continue
+
+                    # Fixed split: keep only molecules assigned to this split
+                    if self.allowed_cids is not None and int(row['cid']) not in self.allowed_cids:
                         continue
 
                     # Require valid PubChem mapping
@@ -500,8 +602,8 @@ class MultiFileStreamingDataset(Dataset):
 
             chunk_idx += 1
 
-        # Apply k-fold train/val split
-        if self.split is not None:
+        # Apply k-fold train/val split (legacy path, only without a split file)
+        if self.split is not None and self.allowed_cids is None:
             self.valid_molecule_indices = self._apply_kfold_split(all_molecule_indices)
         else:
             self.valid_molecule_indices = all_molecule_indices
@@ -546,8 +648,9 @@ class MultiFileStreamingDataset(Dataset):
             else:
                 return all_molecule_indices
 
-        # Use a deterministic random seed for reproducible splits
-        rng = random.Random(self.split_seed + hash(self.current_file))
+        # Use a deterministic random seed for reproducible splits.
+        # NOTE: hash(str) is randomised per process; use a stable CRC instead.
+        rng = random.Random(self.split_seed + stable_hash(self.current_file))
 
         # Shuffle indices with the deterministic seed
         shuffled_indices = list(all_molecule_indices)
@@ -786,6 +889,22 @@ class MultiFileStreamingDataset(Dataset):
                     bond_types_dict[(i, j)] = bond_type
                     bond_types_dict[(j, i)] = bond_type
 
+        # Rich edge features (R2.5): bond order × conjugated × in-ring → 16 types.
+        # Lets the model separate e.g. an amide C-N from an amine C-N, which
+        # Kekulé orders (both "single") cannot.
+        if self.edge_features == 'rich':
+            cid_key = int(row['cid']) if 'cid' in row and not pd.isna(row['cid']) else None
+            flags = _FLAG_CACHE.get(cid_key) if cid_key is not None else None
+            if flags is None:
+                flags = rdkit_bond_flags(elements, bonds_data, len(coordinates))
+                if cid_key is not None:
+                    if len(_FLAG_CACHE) > 20000:
+                        _FLAG_CACHE.clear()
+                    _FLAG_CACHE[cid_key] = flags
+            for (i, j), bt in list(bond_types_dict.items()):
+                conj, ring = flags.get((min(i, j), max(i, j)), (0, 0))
+                bond_types_dict[(i, j)] = bt + 4 * conj + 8 * ring
+
         # Add non-bonded pairs if requested
         if self.include_non_bonded:
             bonded_set = set((min(i,j), max(i,j)) for i,j,_ in bond_pairs)
@@ -808,6 +927,14 @@ class MultiFileStreamingDataset(Dataset):
             raise IndexError(f"Bond index {bond_idx} out of range")
 
         node_a, node_b, target_distance = bond_pairs[bond_idx]
+
+        # PubChem lists every bond with the lower atom id first and heavy atoms
+        # have the lowest ids, so in the raw data endpoint A is *always* the
+        # heavier atom (e.g. C in every C-H). Reconstruction queries bonds in
+        # both orientations, half of which the model would never have seen.
+        # Randomly swapping the endpoints during training teaches both roles.
+        if self.training and self.random_orientation and random.random() < 0.5:
+            node_a, node_b = node_b, node_a
 
         # Extract subgraph around both nodes
         subgraph_a = dfs_subgraph(adjacency, node_a, depth=self.subgraph_depth)
@@ -856,7 +983,15 @@ class MultiFileStreamingDataset(Dataset):
         for (old_i, old_j), btype in bond_types_dict.items():
             if old_i in node_mapping and old_j in node_mapping:
                 new_i, new_j = node_mapping[old_i], node_mapping[old_j]
-                subgraph_bond_orders[(new_i, new_j)] = bond_type_to_order.get(btype, 1.0)
+                subgraph_bond_orders[(new_i, new_j)] = bond_type_to_order.get(btype % 4, 1.0)
+
+        # Graph-canonical tie-break ranks (computed on the full molecule, then
+        # mapped to subgraph indices). None reproduces v1 index tie-breaking.
+        sub_ranks = None
+        if self.canonical_order:
+            full_orders = {k: bond_type_to_order.get(v % 4, 1.0) for k, v in bond_types_dict.items()}
+            full_ranks = canonical_ranks(len(elements), adjacency, elements, full_orders)
+            sub_ranks = [full_ranks[old_idx] for old_idx in node_list]
 
         # **NEW: Compute stereochemistry-aware local geometry**
         # For node A, use A→B bond as reference
@@ -865,7 +1000,8 @@ class MultiFileStreamingDataset(Dataset):
         if new_node_b in node_a_neighbors:
             # Create deterministic sort keys for neighbors of A
             sort_keys_a = get_neighbor_sort_keys(
-                node_a_neighbors, subgraph_elements, subgraph_bond_orders, new_node_a
+                node_a_neighbors, subgraph_elements, subgraph_bond_orders, new_node_a,
+                ranks=sub_ranks
             )
             # Compute local geometry for node A
             ordered_neighbors_a, geometry_a, frame_a = compute_local_geometry(
@@ -874,7 +1010,8 @@ class MultiFileStreamingDataset(Dataset):
                 neighbor_indices=node_a_neighbors,
                 reference_idx=new_node_b,
                 augment_rotation=self.training,  # Random rotation during training
-                neighbor_sort_keys=sort_keys_a  # Deterministic ordering
+                neighbor_sort_keys=sort_keys_a,  # Deterministic ordering
+                tie_by_azimuth=(self.tie_order == 'azimuth' and self.canonical_order)
             )
         else:
             # Fallback: no local geometry
@@ -888,7 +1025,8 @@ class MultiFileStreamingDataset(Dataset):
         if new_node_a in node_b_neighbors:
             # Create deterministic sort keys for neighbors of B
             sort_keys_b = get_neighbor_sort_keys(
-                node_b_neighbors, subgraph_elements, subgraph_bond_orders, new_node_b
+                node_b_neighbors, subgraph_elements, subgraph_bond_orders, new_node_b,
+                ranks=sub_ranks
             )
             # Compute local geometry for node B
             ordered_neighbors_b, geometry_b, frame_b = compute_local_geometry(
@@ -897,13 +1035,74 @@ class MultiFileStreamingDataset(Dataset):
                 neighbor_indices=node_b_neighbors,
                 reference_idx=new_node_a,
                 augment_rotation=self.training,
-                neighbor_sort_keys=sort_keys_b  # Deterministic ordering
+                neighbor_sort_keys=sort_keys_b,  # Deterministic ordering
+                tie_by_azimuth=(self.tie_order == 'azimuth' and self.canonical_order)
             )
         else:
             # Fallback: no local geometry
             ordered_neighbors_b = []
             geometry_b = []
             frame_b = None
+
+        # Torsion target about the A-B bond: dihedral(a0, A, B, b0), where a0/b0
+        # are the first canonically-sorted neighbours of A/B (excluding B/A).
+        # This is the rotation about the bond that the (θ, Δφ) slots cannot
+        # express; without it, reconstruction must guess every torsion.
+        torsion_deg, torsion_mask = 0.0, 0.0
+        if len(ordered_neighbors_a) > 0 and len(ordered_neighbors_b) > 0:
+            tau = dihedral_deg(subgraph_pos[ordered_neighbors_a[0]].numpy(),
+                               subgraph_pos[new_node_a].numpy(),
+                               subgraph_pos[new_node_b].numpy(),
+                               subgraph_pos[ordered_neighbors_b[0]].numpy())
+            if not math.isnan(tau):
+                torsion_deg, torsion_mask = tau, 1.0
+
+        # Symmetry-equivalent alternatives (F31): if the first neighbour of A
+        # (or B) is tied in the sort key with other neighbours (same element,
+        # bond order and graph rank — e.g. the three H of a CH3, or the two H of
+        # a CH2), the label "dihedral to the first one" is arbitrary. All
+        # dihedrals to equivalent atoms are returned; the symmetric loss takes
+        # the minimum over them. Up to 3×3 = 9 combinations, padded.
+        torsion_alts = [0.0] * 9
+        torsion_alt_mask = [0.0] * 9
+        if torsion_mask > 0:
+            key_a = dict(zip(node_a_neighbors, sort_keys_a))
+            key_b = dict(zip(node_b_neighbors, sort_keys_b))
+            eq_a = [n for n in ordered_neighbors_a if key_a[n][:-1] == key_a[ordered_neighbors_a[0]][:-1]][:3]
+            eq_b = [n for n in ordered_neighbors_b if key_b[n][:-1] == key_b[ordered_neighbors_b[0]][:-1]][:3]
+            k = 0
+            for na in eq_a:
+                for nb in eq_b:
+                    t = dihedral_deg(subgraph_pos[na].numpy(), subgraph_pos[new_node_a].numpy(),
+                                     subgraph_pos[new_node_b].numpy(), subgraph_pos[nb].numpy())
+                    if not math.isnan(t):
+                        torsion_alts[k], torsion_alt_mask[k] = t, 1.0
+                        k += 1
+
+        # Stereo input: handedness of A / B (if stereocentres) in their own slot order
+        chirality = torch.zeros(len(node_list), dtype=torch.float)
+        stereo_a = stereo_b = 0.0
+        if self.stereo_input:
+            cid_key = int(row['cid']) if 'cid' in row and not pd.isna(row['cid']) else None
+            centres = _STEREO_CACHE.get(cid_key) if cid_key is not None else None
+            if centres is None:
+                centres = stereo_centres_from_3d(elements, bonds_data, coordinates)
+                if cid_key is not None:
+                    if len(_STEREO_CACHE) > 20000:
+                        _STEREO_CACHE.clear()
+                    _STEREO_CACHE[cid_key] = centres
+            from geometry import slot_parity, slots_untied
+            P = subgraph_pos.numpy()
+
+            def _untied(nbrs, centre):
+                return slots_untied(get_neighbor_sort_keys(nbrs, subgraph_elements, subgraph_bond_orders,
+                                                           centre, ranks=sub_ranks))
+            if node_a in centres and len(ordered_neighbors_a) >= 2 and _untied(ordered_neighbors_a, new_node_a):
+                chirality[new_node_a] = slot_parity(P, new_node_a, new_node_b, ordered_neighbors_a[0], ordered_neighbors_a[1])
+                stereo_a = float(chirality[new_node_a] != 0)
+            if node_b in centres and len(ordered_neighbors_b) >= 2 and _untied(ordered_neighbors_b, new_node_b):
+                chirality[new_node_b] = slot_parity(P, new_node_b, new_node_a, ordered_neighbors_b[0], ordered_neighbors_b[1])
+                stereo_b = float(chirality[new_node_b] != 0)
 
         # Create bond masks first (needed for relative azimuthal conversion)
         bond_mask_a = np.zeros(self.max_bonds)
@@ -970,7 +1169,18 @@ class MultiFileStreamingDataset(Dataset):
             target_geometry_a=torch.tensor(geometry_a_padded, dtype=torch.float),  # (max_bonds, 2): (θ°, Δφ°)
             target_geometry_b=torch.tensor(geometry_b_padded, dtype=torch.float),  # (max_bonds, 2): (θ°, Δφ°)
             bond_mask_a=bond_mask_a,
-            bond_mask_b=bond_mask_b
+            bond_mask_b=bond_mask_b,
+            target_torsion=torch.tensor([torsion_deg], dtype=torch.float),
+            torsion_mask=torch.tensor([torsion_mask], dtype=torch.float),
+            target_torsion_alts=torch.tensor([torsion_alts], dtype=torch.float),     # (1, 9)
+            torsion_alt_mask=torch.tensor([torsion_alt_mask], dtype=torch.float),    # (1, 9)
+            # Sample identity (for evaluation by bond/angle type; ignored by the model)
+            cid=torch.tensor([int(row['cid']) if 'cid' in row and not pd.isna(row['cid']) else -1]),
+            atom_a=torch.tensor([node_a]), atom_b=torch.tensor([node_b]),
+            slot_nbrs_a=torch.tensor(([node_list[k] for k in ordered_neighbors_a] + [-1] * self.max_bonds)[:self.max_bonds]),
+            slot_nbrs_b=torch.tensor(([node_list[k] for k in ordered_neighbors_b] + [-1] * self.max_bonds)[:self.max_bonds]),
+            chirality=chirality,                                   # (n_nodes,) ±1 at A/B stereocentres, else 0
+            stereo_a=torch.tensor([stereo_a]), stereo_b=torch.tensor([stereo_b]),
         )
 
         return data

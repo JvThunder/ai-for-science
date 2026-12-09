@@ -1,0 +1,27 @@
+{
+ "platform": "Linux-7.0.0-34-generic-x86_64-with-glibc2.39",
+ "python": "3.13.5",
+ "cpu": "x86_64",
+ "torch": "2.11.0+cu130",
+ "device": "cpu",
+ "torch_threads": 24,
+ "cpu_model": "Intel(R) Core(TM) Ultra 9 285K",
+ "gpu": "NVIDIA GeForce RTX 5090",
+ "ram_gb": 188.0,
+ "load_avg_at_start": [
+  "4.58",
+  "3.98",
+  "3.57"
+ ],
+ "threads_per_method": 1,
+ "repeats": 3,
+ "timeout_s": 300.0,
+ "checkpoint": "runs/f_prior/checkpoints/best_model.pt",
+ "methods": [
+  "gc3d_dg",
+  "gc3d_v2_full",
+  "etkdg",
+  "etkdg_mmff",
+  "gc3d_v1_p1"
+ ]
+}
